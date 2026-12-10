@@ -295,3 +295,15 @@ Kit einzeln laden, Test im Browser (320 MB) und im Plugin.
   SYNTH den normalen Kanal, bei MIDI OUT nur den Kanal. F5 AUTO der Spur-Seite → TYPE (AUTO über K5). Test sy.json.
 - **Loop-Tempo und feiner Pitch** (Sven 31.10.): `loop_bpm` – START..END ab 1 s als 1…64 Schläge, die Zahl mit Tempo
   70–180 am nächsten am SEQ-Tempo; angezeigt mal 2^((PITCH+FINE/100)/12). FINE 1 ct pro Raste, SHIFT 0,1. Test lp.json.
+
+- **2.3 – Touch und die zwei Encoder** (Sven 10.12.2026 am VIBE Micro: „auf touch die Wellenformen schieben und
+  Startpunkte verändern“, „A und B fast überall ohne Funktion – Verschwendung“): `firmware.json` sagt `"touch": "drag"`,
+  jedes Ziehen gehört damit uns. `touch()` (Kontroll-Ablauf): senkrecht ziehen = der Regler der Spalte (das machte vorher
+  der Host), waagerecht ziehen fasst an, was die Zeichnung in `DRG[]` hinterlegt hat (`drag_at`, wie `hit_at` für Tipps):
+  START, END, einen Schnitt, die gezoomte Welle. Der Frame geht als `CMD_DRAG` in die Queue (ganzzahlig über
+  `down` + `midi[3]`, ein float trägt nur 24 Bit), `drag_do` im Audio-Ablauf setzt ihn. Die Ansicht hält unter dem Finger
+  still: SAMPLE `vw_fix` / `vw_a` (bis ein Regler START / END dreht), CHOP `cv_fix` / `cv_a`. Ein Tipp auf die Pad-Karte
+  der Kopfzeile öffnet das Touch-Feld (die einzelnen Kästchen waren zu klein). A = `pad_step` überall, wo A frei war;
+  B = Regler `knob_sel` (Tipp auf die Spalte, `HK_KNOB`, Marke „B“ in `columns()`), außer SEQ, CHOP, FX SENDS / MIX und
+  Dialogen. ATTACK / RELEASE sind nur noch SOUND · ENV. Auf der MPC Sample bleibt alles beim Alten (`!mpc`). Getestet
+  mit `tools/wasmtest.mjs` (Touch = Event-Typ 16) und auf dem Micro.

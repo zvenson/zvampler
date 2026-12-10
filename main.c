@@ -130,6 +130,7 @@ static void handle(const qev_t *q)
     const vibe_event *e = &q->e;
     cur_heard = q->heard; cur_heard_f = (uint64_t)q->hhi << 32 | q->hlo;
     if (e->type == CMD_MPC) { mpc_do(e->id, e->down, e->value); return; }
+    if (e->type == CMD_DRAG) { drag_do(e->id, (uint32_t)e->down | (uint32_t)e->midi[0] << 8 | (uint32_t)e->midi[1] << 16 | (uint32_t)e->midi[2] << 24); return; }
     if (e->type == CMD_HIT) { hit_do(e->id, (int)(e->value + (e->value < 0 ? -0.5f : 0.5f))); return; }
 
     if (e->type == VIBE_EV_MEDIA) {

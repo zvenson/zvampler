@@ -17,7 +17,7 @@
 static int in_init = 1;                          /* vibe_on_init runs alone: its host calls are made directly */
 
 /* ---- 1. events: control → audio, in order, each with the frame it was heard at (SDK 5) --------------------------- */
-enum { CMD_HIT = 0xE0, CMD_DROPS };              /* (queued types of our own: a click's target · dropped files waiting) */
+enum { CMD_HIT = 0xE0, CMD_DROPS, CMD_DRAG };              /* (queued types of our own: a click's target · dropped files waiting) */
 typedef struct { vibe_event e; uint32_t hlo, hhi; uint8_t heard; } qev_t;
 #define EQN 512
 static qev_t evq[EQN];

@@ -14,7 +14,7 @@
  *               · its TAP (MPK: TAP TEMPO) = the same K once more: the area's next page · SHIFT + TAP = the next bank (as MENU)
  *   SHIFT       held alone: nothing (no help card, no panel – SEQ · SETUP has the panel) · big steps ask first (EXPORT, RESAMPLE, CLEAR, STOP + pad: twice)
  *   X1-X4       (SDK 19 extras – the VIBE Box's encoder 1-4 pushes) SEQ · TRACKS: the selected track's row, its 4 tracks on / off
- *   ENC 1-4     the four values of the page (SHIFT: finer) · A = ATTACK · B = RELEASE (SEQ: PATTERN, BARS) · DATA: zoom,
+ *   ENC 1-4     the four values of the page (SHIFT: finer) · A = the next / previous pad · B = the knob whose column was tapped, knob 1 at first (2.3; SEQ: PATTERN, BARS; the MPC Sample: ATTACK, RELEASE) · DATA: zoom,
  *               slice, list, the bar (STEP), the song step
  *   F1-F6       per page – SAMPLE / ENV / CHOP: LOAD INPUT MODE REVERSE SAVE FULL-LEVEL · FX: (none – the knobs)
  *               PERFORM · SEQ: STEP TRACKS UNDO CLEAR SEQS ERASE · SONG: SONG INSERT DELETE RESAMPLE EXPORT
@@ -78,6 +78,7 @@ static int trk_pads(void)                        /* SEQ: the pads are the tracks
 static int shift, shift_used, shift_taken, stop_held, rec_btn, rec_btn_stopped; static uint32_t rec_btn_t, shift_t, shift_tap;   /* shift_tap: SHIFT tapped alone (as the DJ): the next pad or F key within 1.5 s has it */
 static int tapped(void) { int t = shift_tap && ms_now - shift_tap < 1500u; shift_tap = 0; return t; }
 static int zoom_lv, zoom_end;                    /* SAMPLE: zoom 2^zoom_lv around START (zoom_end: END) */
+static volatile int vw_fix; static volatile uint32_t vw_a; static int vw_sel, vw_zoom;   /* (2.3) … or where a finger pushed it (till a knob moves START / END) */
 static int seq_field, seq_edit, seq_pick;        /* seq_pick: the SEQ DATA points at (pressed: it comes) */                  /* SEQ, JJOS-style: DATA's cursor on the SEQ field at the top · ENTER: DATA chooses the SEQ */
 enum { FS_FILTER, FS_SEND, FS_DELAY, FS_MASTER, FS_MIX, FS_CRUSH, FS_MOD, FS_PHASER, FS_SENDS, FS_REVERB };   /* fx_sub: what the FX page shows (FILTER CRUSH SEND: the pad's) */
 static int fx_sub, song_cur, stop_t; static uint32_t seq_peek_t;   /* seq_peek_t: a SEQ knob turned (its values shown a moment) */   /* fx_sub: FS_ above · SONG: the step chosen */
@@ -150,6 +151,7 @@ static void view_of(int s, uint32_t *v0, uint32_t *v1)   /* the part of the samp
 {
     uint32_t fr = SM[s].frames, w = fr >> zoom_lv; if (w < 64) w = 64; if (w > fr) w = fr;
     uint32_t c = zoom_end ? PAD[sel].end : PAD[sel].start, a = c > w / 2 ? c - w / 2 : 0;
+    if (vw_fix && vw_sel == sel && vw_zoom == zoom_lv) a = vw_a;
     if (a + w > fr) a = fr - w;
     *v0 = a; *v1 = a + w;
 }
@@ -491,8 +493,21 @@ static void trk_encoder(int id, float d)         /* the track page – nothing s
     trk_note_edit();
 }
 
+static void pad_step(float d)                    /* (2.3, Sven 10.12.2026) A pages through the pads – before: ATTACK, unseen (that is SOUND · ENV's knob 1) */
+{
+    static float acc; acc += d; int k = (int)acc; if (!k) return; acc -= (float)k;
+    int p = sel + k; if (p < 0) p = 0; if (p >= NBANK * NPADS) p = NBANK * NPADS - 1;
+    sel = p; bank = p / NPADS; vw_fix = 0;
+    { char m[48], t[16]; pad_name(sel, m); scat(m, "  ", sizeof m); scat(m, PAD[sel].smp >= 0 ? PAD[sel].name : "empty", sizeof m); (void)t; say(m); }
+}
+static int knob_sel;                             /* the knob B turns (0-3) – chosen by a tap on its column */
 static void encoder(int id, float d)
 {
+    /* (2.3, Sven 10.12.2026: "A and B are without a function almost everywhere – a waste when two is all you have")
+       B turns one of the four knobs of the page: the one tapped on the display (its column is marked). Where B has a
+       job of its own it keeps it: SEQ, CHOP (the cut), FX · SENDS / MIX, a dialog. */
+    if (!mpc && id == VE_A && !ov && page != PG_SEQ && page != PG_ENV && page != PG_SONG && !(page == PG_FX && fx_sub == 4)) { pad_step(d); return; }   /* (… and A the pads, wherever it had nothing to do) */
+    if (!mpc && id == VE_B && !ov && page != PG_SEQ && page != PG_CHOP && !(page == PG_FX && (fx_sub == FS_SENDS || fx_sub == FS_MIX))) id = VE_1 + knob_sel;
     pad_t *P = &PAD[sel]; int s = P->smp;
     float fine = shift ? 0.1f : 1.0f;
     if (page == PG_SEQ && !ov && trk_in && syn_on) { syn_encoder(id, d); return; }
@@ -603,7 +618,8 @@ static void encoder(int id, float d)
         if (chop_live() && !busy()) chop_apply(); else chop_calc();
         kit_changed(); return;
     }
-    if (id == VE_A) { P->att = vd_clamp(time_step(P->att, d), 0, 2000); kit_changed(); return; }
+    if (id == VE_A && !mpc) { pad_step(d); return; }
+    if (id == VE_A) { P->att = vd_clamp(time_step(P->att, d), 0, 2000); kit_changed(); return; }   /* (the MPC Sample: SHIFT + KNOB 1 / 2 stay ATTACK / RELEASE) */
     if (id == VE_B) { P->rel = vd_clamp(time_step(P->rel, d), 0, 4000); kit_changed(); return; }
     if (ov == OV_INPUT) {
         if (id == VE_1) { IN.mode = stepf(IN.mode, d > 0 ? 1 : -1, 0, IN_MODES - 1); want_in_mode++; }   /* (2.1: the control flow tells the host) */
@@ -627,8 +643,8 @@ static void encoder(int id, float d)
         float per = (float)(v1 - v0) / 230.0f * fine; if (per < 1) per = 1;
         int64_t delta = (int64_t)(d * per);
         if (!delta) delta = d > 0 ? 1 : -1;
-        if (id == VE_1) { int64_t v = (int64_t)P->start + delta; if (v < 0) v = 0; if (v > (int64_t)P->end - 32) v = (int64_t)P->end - 32; if (v < 0) v = 0; P->start = (uint32_t)v; zoom_end = 0; }
-        if (id == VE_2) { int64_t v = (int64_t)P->end + delta; if (v > SM[s].frames) v = SM[s].frames; if (v < (int64_t)P->start + 32) v = P->start + 32; P->end = (uint32_t)v; zoom_end = 1; }
+        if (id == VE_1) { int64_t v = (int64_t)P->start + delta; if (v < 0) v = 0; if (v > (int64_t)P->end - 32) v = (int64_t)P->end - 32; if (v < 0) v = 0; P->start = (uint32_t)v; zoom_end = 0; vw_fix = 0; }
+        if (id == VE_2) { int64_t v = (int64_t)P->end + delta; if (v > SM[s].frames) v = SM[s].frames; if (v < (int64_t)P->start + 32) v = P->start + 32; P->end = (uint32_t)v; zoom_end = 1; vw_fix = 0; }
         if (id == VE_3) { P->pitch = stepf(P->pitch, d > 0 ? 1 : -1, -24, 24); say_loop(P); }
         if (id == VE_4) {                        /* FINE: a cent a step, SHIFT a tenth */
             P->fine = stepf(P->fine, d * fine, -50, 50); P->fine = (float)(int)(P->fine * 10.0f + (P->fine < 0 ? -0.5f : 0.5f)) / 10.0f;
@@ -1241,7 +1257,7 @@ static void playheads(int s, uint32_t v0, uint32_t v1, int x, int y, int w, int 
  * something to choose leaves its place here while it is drawn; a click (let go where it began) does what its key, pad
  * or DATA does – the same functions, so a click and the hardware never differ. The soft keys stay the SDK's (F1-F6). */
 enum { HK_VIEW, HK_PAD, HK_SEL, HK_SEQ, HK_ROW, HK_NOTE, HK_CUT, HK_SETUP, HK_TRK,
-       HK_TP, HK_AREA, HK_BTN };                 /* (2.2) the touch panel: open / close it · an area (K1-K6) · a key tapped */
+       HK_TP, HK_AREA, HK_BTN, HK_KNOB };                 /* (2.2) the touch panel: open / close it · an area (K1-K6) · a key tapped */
 static int tp_on;                                /* (2.2) the touch panel is up – the control flow's (touch sets it, the draw shows it) */
 #define NHIT 96
 static struct { int16_t x, y, w, h; uint8_t k; int16_t a; } HIT[NHIT];
@@ -1269,18 +1285,93 @@ static int row_now(void)                         /* the list a row click chooses
     if (page == PG_SONG && !ov) return prjpage ? prj_cur : song_cur;
     return -1;
 }
+/* (2.3, Sven 10.12.2026: "on touch you push the waveform and move the start points") the display's own drags –
+ * firmware.json says "touch": "drag", so every drag is ours. What is drawn as something to take hold of leaves its place
+ * here (as HIT does for clicks): START, END, a cut, the zoomed wave itself. A drag that begins sideways on one of them
+ * moves it with the finger; any other drag is the knob of its column, as the host did it before (up = more, 5 px a step). */
+enum { DG_NONE, DG_START, DG_END, DG_VIEW, DG_CUT, DG_CVIEW, DG_KNOB };
+#define NDRG 24
+static struct { int16_t x, y, w, h; uint8_t k; int16_t a; } DRG[NDRG];
+static int ndrg; static uint32_t dg_v0, dg_v1;   /* (the frames the wave shows, 460 px from x 10) */
+static volatile int cv_fix; static uint32_t cv_a; static int cv_cur, cv_zoom;   /* CHOP: the view held while a cut is dragged, or pushed */
+static void drag_at(int x, int y, int w, int h, int k, int a)
+{
+    if (ndrg >= NDRG) return;
+    DRG[ndrg].x = (int16_t)x; DRG[ndrg].y = (int16_t)y; DRG[ndrg].w = (int16_t)w; DRG[ndrg].h = (int16_t)h; DRG[ndrg].k = (uint8_t)k; DRG[ndrg].a = (int16_t)a; ndrg++;
+}
+static void q_drag(int k, uint32_t f)            /* a frame for the audio flow (whole: a float holds 24 bits) */
+{
+    vibe_event c; __builtin_memset(&c, 0, sizeof c); c.type = CMD_DRAG; c.id = (uint8_t)k;
+    c.down = (uint8_t)f; c.midi[0] = (uint8_t)(f >> 8); c.midi[1] = (uint8_t)(f >> 16); c.midi[2] = (uint8_t)(f >> 24); q_push(&c);
+}
 static void touch(const vibe_event *e)            /* (2.1) the control flow: what was clicked – the HIT table is the draw's */
 {
+    static int cand, cand_a, grab, moved, ly, col; static float acc; static uint32_t f0, a0, span;
     int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e);
-    if (e->id == VIBE_TOUCH_DOWN) { tdown_x = x; tdown_y = y; return; }
-    if (e->id != VIBE_TOUCH_UP || tdown_x < 0) return;
+    if (e->id == VIBE_TOUCH_DOWN) {
+        tdown_x = x; tdown_y = y; moved = 0; grab = DG_NONE; cand = DG_NONE; ly = y; acc = 0; col = (x - 10) / 115; if (col > 3) col = 3; if (col < 0) col = 0;
+        if (!tp_on && !ov && !browsing() && !padmenu) {
+            int best = 1 << 20;
+            for (int i = 0; i < ndrg; i++) {     /* (a marker before the wave under it; of two markers the nearer) */
+                if (x < DRG[i].x || x >= DRG[i].x + DRG[i].w || y < DRG[i].y || y >= DRG[i].y + DRG[i].h) continue;
+                int view = DRG[i].k == DG_VIEW || DRG[i].k == DG_CVIEW, d = view ? 1 << 19 : x - (DRG[i].x + DRG[i].w / 2); if (d < 0) d = -d;
+                if (d < best) { best = d; cand = DRG[i].k; cand_a = DRG[i].a; }
+            }
+        }
+        a0 = dg_v0; span = dg_v1 - dg_v0;
+        f0 = cand == DG_START ? PAD[sel].start : cand == DG_END ? PAD[sel].end : cand == DG_CUT && cand_a < ncut ? cut[cand_a] : 0;
+        return;
+    }
+    if (tdown_x < 0) return;
+    if (e->id == VIBE_TOUCH_MOVE) {
+        int dx = x - tdown_x, dy = y - tdown_y;
+        if (!moved) {
+            if (dx > -9 && dx < 9 && dy > -9 && dy < 9) return;
+            moved = 1;
+            grab = cand && (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy) ? cand : tdown_y >= 40 && tdown_x >= 10 && tdown_x < 470 ? DG_KNOB : DG_NONE;
+            if (grab == DG_START || grab == DG_END || grab == DG_VIEW) { vw_a = a0; vw_sel = sel; vw_zoom = zoom_lv; vw_fix = 1; }   /* (the wave stays put under the finger) */
+            if (grab == DG_CUT) { cv_a = a0; cv_cur = cand_a; cv_zoom = chop_zoom; cv_fix = 1; q_cmd(CMD_HIT, HK_CUT, (float)cand_a); }
+            if (grab == DG_CVIEW) { cv_a = a0; cv_cur = cand_a; cv_zoom = chop_zoom; cv_fix = 1; }
+        }
+        if (grab == DG_KNOB) {
+            acc += (float)(ly - y) / 5; ly = y;
+            if (acc >= 0.25f || acc <= -0.25f) { vibe_event k; __builtin_memset(&k, 0, sizeof k); k.type = VIBE_EV_ENCODER; k.id = (uint8_t)(VE_1 + col); k.value = acc; acc = 0; q_push(&k); }
+        } else if (grab == DG_VIEW || grab == DG_CVIEW) {   /* the wave goes with the finger */
+            int64_t a = (int64_t)a0 - (int64_t)dx * (int64_t)span / 460; if (a < 0) a = 0;
+            if (grab == DG_VIEW) vw_a = (uint32_t)a; else cv_a = (uint32_t)a;
+        } else if (grab != DG_NONE) {            /* START, END, a cut: where the finger is, inside what is shown */
+            int64_t f = (int64_t)f0 + (int64_t)dx * (int64_t)span / 460;
+            if (f < (int64_t)a0) f = a0; if (f > (int64_t)a0 + span) f = (int64_t)a0 + span;
+            q_drag(grab, (uint32_t)f);
+        }
+        return;
+    }
+    if (e->id != VIBE_TOUCH_UP) return;
     x = tdown_x; y = tdown_y; tdown_x = -1;
+    if (moved) return;                           /* (a drag is no click) */
     for (int i = nhit - 1; i >= 0; i--) {        /* (the last drawn lies on top) */
         if (x < HIT[i].x || x >= HIT[i].x + HIT[i].w || y < HIT[i].y || y >= HIT[i].y + HIT[i].h) continue;
         if (HIT[i].k == HK_TP) { tp_on = HIT[i].a ? !tp_on : 0; return; }   /* (2.2: the panel is the picture's, nothing to do for the audio flow) */
         if (HIT[i].k == HK_AREA || HIT[i].k == HK_VIEW) tp_on = 0;   /* (an area or a page chosen: there it is) */
         q_cmd(CMD_HIT, HIT[i].k, (float)HIT[i].a);   /* the audio flow does it (hit_do) */
         return;
+    }
+}
+static void drag_do(int k, uint32_t f)           /* (2.3) the audio flow: START, END or the chosen cut to that frame */
+{
+    if (k == DG_START || k == DG_END) {
+        pad_t *P = &PAD[sel]; int s = P->smp; if (s < 0 || page != PG_SAMPLE) return;
+        if (k == DG_START) { if (f + 32 > P->end) f = P->end > 32 ? P->end - 32 : 0; P->start = f; zoom_end = 0; }
+        else { if (f > SM[s].frames) f = SM[s].frames; if (f < P->start + 32) f = P->start + 32; P->end = f; zoom_end = 1; }
+        kit_changed(); return;
+    }
+    if (k == DG_CUT && page == PG_CHOP) {
+        uint32_t a, b; int s = chop_region(&a, &b); if (s < 0) return;
+        chop_calc(); if (!chop_cur_ok() || chop_cur == 0) return;
+        uint32_t lo = cut[chop_cur - 1] + 64, hi = cut[chop_cur + 1] > 64 ? cut[chop_cur + 1] - 64 : 0; if (hi < lo) return;
+        cut[chop_cur] = f < lo ? lo : f > hi ? hi : f; chop_keep(s);
+        if (chop_live() && !busy()) chop_apply(); else chop_calc();
+        kit_changed();
     }
 }
 static void hit_do(int k, int a)                 /* (2.1) the audio flow: a click's target, as the keys would */
@@ -1302,6 +1393,7 @@ static void hit_do(int k, int a)                 /* (2.1) the audio flow: a clic
             break;
         case HK_NOTE: trk_cur = a; trk_cur_pat = pat; trk_kept = 0; sel_mark(); break;   /* (DATA walked to it) */
         case HK_CUT: chop_cur = a; break;
+        case HK_KNOB: knob_sel = a; break;               /* (2.3) the knob B turns */
         case HK_SETUP: setup_row = a; break;
         case HK_AREA: if (a != area_now()) tap(VIBE_EV_BUTTON, VB_K1 + a); break;   /* (the area it is in: nothing – K4 twice would chop) */
         case HK_BTN: tap(VIBE_EV_BUTTON, a); break;                               /* REC, PLAY, STOP, SHIFT, MENU: pressed and let go */
@@ -1324,8 +1416,8 @@ static void header(void)                         /* two rows: the area, the bank
         if (rs != RS_OFF && p == rec_pad) c = blink() ? RED : CELL2;
         vg_rect(x, y, 10, 9, c);
         if (p == sel) vg_rect(x, y + 11, 10, 2, FG);
-        hit_at(x - 1, 0, 12, 17, HK_SEL, p);
     }
+    hit_at(76, 0, 220, 18, HK_TP, 1);            /* (2.3, Sven: "very very small up there") the map is a key too: the pads, big (the touch panel) */
     char b[48];
     const pad_t *P = &PAD[sel];
     if (area_now() == PG_SEQ && !ov) {           /* SEQ (MIX and SENDS too): the pattern, where it is (bar.beat), the tempo */
@@ -1371,6 +1463,8 @@ static void columns(const char *const *lab, char val[4][20], uint32_t col)
     for (int i = 0; i < 4; i++) {
         if (!lab[i]) continue;
         int cx = 10 + i * 115 + 57;
+        if (i == knob_sel && !mpc) { vg_round(cx - 55, 184, 110, 58, 6, CELL); vg_text("B", cx - 49, 186, VG_SMALL, AMBER, VG_LEFT); }   /* (2.3) the one B turns · a tap chooses */
+        hit_at(cx - 55, 184, 110, 58, HK_KNOB, i);
         vg_text(lab[i], cx, 190, VG_MED, DIM, VG_CENTER);
         vg_text(val[i], cx, 212, VG_BIG, col, VG_CENTER);
         vf_encoder(VE_1 + i, cx - 55, 186, 110, 54);
@@ -1474,6 +1568,10 @@ static void draw_sample(void)
         int xs = fx_of(P->start, v0, v1, 10, 460), xe = fx_of(P->end, v0, v1, 10, 460);
         if (xs >= 0) { vg_rect(xs, 42, 2, 136, GREEN); vg_tri((float)xs, 42, (float)xs + 9, 42, (float)xs, 51, GREEN); }
         if (xe >= 0) { vg_rect(xe - 2, 42, 2, 136, RED); vg_tri((float)xe, 42, (float)xe - 9, 42, (float)xe, 51, RED); }
+        dg_v0 = v0; dg_v1 = v1;                   /* (2.3) a finger: the zoomed wave pushed, START and END taken by their lines */
+        if (zoom_lv) drag_at(10, 42, 460, 136, DG_VIEW, 0);
+        if (xs >= 0) drag_at(xs - 16, 42, 32, 136, DG_START, 0);
+        if (xe >= 0) drag_at(xe - 16, 42, 32, 136, DG_END, 0);
         playheads(s, v0, v1, 10, 42, 460, 136);
         if (zoom_lv) { char t[16] = "ZOOM x"; char u[8]; scat(t, vg_itoa(1 << zoom_lv, u), sizeof t); vg_text(t, 464, 158, VG_BOLD, FG, VG_RIGHT); zoom_map(0, SM[s].frames, v0, v1, pad_rgb(sel)); }
         int beats; float now, orig = loop_bpm(P, &beats, &now);
@@ -1520,8 +1618,10 @@ static void draw_chop(void)
     if (s >= 0 && chop_zoom) {
         uint32_t w = (rb - ra) >> chop_zoom; if (w < 64) w = 64; if (w > rb - ra) w = rb - ra;
         uint32_t m = ncut ? cut[cc] : ra, v0 = m > ra + w / 2 ? m - w / 2 : ra; if (v0 + w > rb) v0 = rb - w;
+        if (cv_fix && cv_cur == cc && cv_zoom == chop_zoom) { v0 = cv_a < ra ? ra : cv_a; if (v0 + w > rb) v0 = rb - w; }   /* (2.3: held under a finger) */
         a = v0; b = v0 + w;
     }
+    if (s >= 0) { dg_v0 = a; dg_v1 = b; if (chop_zoom) drag_at(10, 42, 460, 136, DG_CVIEW, cc); }
     if (s < 0) {
         vg_rect(10, 42, 460, 136, CELL);
         vg_text("NOTHING TO CHOP YET", 240, 86, VG_BIG, MUTED, VG_CENTER);
@@ -1532,6 +1632,7 @@ static void draw_chop(void)
             int x = fx_of(cut[i], a, b, 10, 460); if (x < 0) continue;
             int on = chop_live() && CS.base + i == sel, cur = i == cc;
             hit_at(x - 6, 42, 12, 136, HK_CUT, i);
+            if (i) drag_at(x - 14, 42, 28, 136, DG_CUT, i);   /* (the first one is the start) */
             vg_rect(x, 42, cur ? 2 : on ? 2 : 1, 136, cur ? AMBER : on ? FG : vg_mix(CELL, FG, 0.6f));
             if (cur) vg_tri((float)x - 5, (float)42, (float)x + 6, (float)42, (float)x, (float)50, AMBER);   /* (the cut DATA points at) */
             char t[4]; vg_text(vg_itoa(i + 1, t), x + 3, 52, VG_SMALL, cur ? AMBER : on ? FG : DIM, VG_LEFT);
@@ -2283,7 +2384,7 @@ static const char *const HINT[PG_N] = {
 static void ui_draw(void)
 {
     vg_clear(BG);
-    nhit = 0;
+    nhit = 0; ndrg = 0;
     { static float sent; if (bpm != sent && !bpm_host) { sent = bpm; vibe_tempo_set(bpm); } }   /* (a SEQ's or a project's tempo: the MIDI clock out follows) */
     vf_begin();
     header();

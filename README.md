@@ -45,6 +45,15 @@ Things are missing and some are rough.
 |---|---|---|
 | VIBE FM | six areas on K1–K6, each with pages | the main target |
 | Akai MPC Sample | the MPC's own keys, pads, knobs and 320 × 240 display | since 2.2 |
+| VIBE Micro and other touch displays | the display: see below | since 2.3 |
+
+**On a touch display (2.3)**
+
+- Tap the area's name or the pad map in the header: the 16 pads, the six areas, REC PLAY STOP, SHIFT and the bank
+- SAMPLE: take START or END by its line and drag it sideways; zoomed in, push the waveform with a finger
+- CHOP: drag a cut; zoomed in, push the view
+- Drag up or down in a column: that column's knob, as before
+- Encoder A steps through the pads. Encoder B turns the knob whose column you tapped (marked "B"), knob 1 at first
 
 On the MPC Sample it installs with the other VIBE FM firmwares from
 [The Firmware Hub](https://thefirmwarehub.com/mpc-sample/). It runs from the microSD card and leaves Akai's software as
