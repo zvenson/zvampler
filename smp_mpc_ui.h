@@ -3,9 +3,10 @@
  * smp_mpc_ui.h – ZVAMPLER on the Akai MPC Sample (SDK 30). Part 2, after smp_ui.h: the MPC's buttons as the
  * ZVAMPLER's actions, its lights, its 320 x 240 display. The buttons do what is written on them:
  *   SAMPLE / PAD FX / KNOB FX / CHOP / SEQ / LOOP   the six areas SAMPLE · SOUND · FX · CHOP · SEQ · SONG (again: the next page)
+ *                  KNOB FX opens PERFORM first, the FX played by hand (2.2.1)
  *   SAMPLE SELECT  LOAD          SAMPLE RECORD  RECORD (again: record)     SEQ RECORD  record the beat
  *   MUTE           SEQ · TRACKS, the pads stop / start the tracks          16 LEVELS   the selected sound on 16 semitones
- *   PAD BANK       bank A-D (SHIFT: back)      NOTE REPEAT  held (SHIFT: latched)      TAP TEMPO  the tempo
+ *   PAD BANK       bank A-D (SHIFT: back)      NOTE REPEAT  held (SHIFT: latched)      TAP TEMPO  the tempo (held + the big encoder: BPM)
  *   ERASE          back · held on SEQ + pads: their notes go               − / +       the area's pages (SHIFT: octave)
  *   B1-B3          the soft keys F1-F3, with SHIFT F4-F6 (the display's bar shows both)
  *   knobs 1-3, fader  encoders 1-4 (SHIFT + knob 1 / 2: A / B) · the big encoder DATA, pressed ENTER · MAIN VOLUME the volume
@@ -13,7 +14,7 @@
  * RESAMPLE on 11, SONG on 12, FULL LEVEL on 1 …; what the ZVAMPLER does not have (yet) says so. SHIFT + STOP: the library.
  */
 enum { CMD_MPC = 0xE8 };
-enum { MA_AREA, MA_MUTE, MA_LEVELS, MA_LOAD, MA_SREC, MA_SEQREC, MA_REPEAT, MA_TAP, MA_ERASE, MA_PREV, MA_NEXT, MA_F, MA_SPAD, MA_SBTN, MA_OCT, MA_ABS };
+enum { MA_AREA, MA_MUTE, MA_LEVELS, MA_LOAD, MA_SREC, MA_SEQREC, MA_REPEAT, MA_TAP, MA_ERASE, MA_PREV, MA_NEXT, MA_F, MA_SPAD, MA_SBTN, MA_OCT, MA_ABS, MA_BPM };
 
 static void mpc_view_prev(void)
 {
@@ -91,7 +92,9 @@ static void mpc_do(int act, int down, float v)
     switch (act) {
     case MA_AREA: { int a = (int)v;
         if (a == PG_CHOP && area_now() == PG_CHOP) chop_apply();
-        else if (a == area_now()) view_next(); else area_go(a);
+        else if (a == area_now()) view_next();
+        else if (a == PG_FX) view_go(V_PERFORM); /* (2.2.1, Sven: "wie kommt man auf die Performance-Effekte?") KNOB FX: the FX played by hand first, then DELAY, REVERB … */
+        else area_go(a);
         break; }
     case MA_MUTE:
         if (view_now() != V_TRACKS) { view_go(V_TRACKS); mute_mode = 1; }
@@ -138,6 +141,12 @@ static void mpc_do(int act, int down, float v)
         break;
     case MA_PREV: mpc_view_prev(); break;
     case MA_NEXT: view_next(); break;
+    case MA_BPM:                                 /* TAP TEMPO held + the big encoder: the tempo in whole BPM (Sven 10.12.2026: the knobs end, the tempo was hard to set) */
+        ntap = 0;                                /* (the press that held it was no tap) */
+        if (bpm_host) { say("THE TEMPO COMES FROM THE HOST"); break; }
+        bpm = vd_clamp((float)(int)(bpm + 0.5f) + v, 40, 240); seq_changed();
+        { char m[24] = "TEMPO ", t2[12]; scat(m, vg_ftoa(bpm, 1, t2), sizeof m); say(m); }
+        break;
     case MA_SPAD: mpc_shift_pad((int)v); break;
     case MA_ABS: {                               /* SAMPLE · EDIT: knob 1 / 2 stand for START / END over the whole sample (Sven: the MPC's knobs end) */
         pad_t *P = &PAD[sel]; int s = P->smp; if (s < 0) break;
@@ -157,7 +166,7 @@ static void mpc_do(int act, int down, float v)
 
 /* the control flow: a message of the panel → the ZVAMPLER's events (as if from the VIBE) or an MPC action */
 static const uint8_t MPC_PAD_NOTE[16] = { 37, 36, 42, 82, 40, 38, 46, 44, 48, 47, 45, 43, 49, 55, 51, 53 };   /* MPC pad 1-16 (bottom left first) */
-static int mpc_shift, mpc_erase, mpc_erase_used; static int16_t mpc_cc[128];
+static int mpc_shift, mpc_erase, mpc_erase_used, mpc_tap_held; static int16_t mpc_cc[128];
 static void mpc_ev(int type, int id, int down, float value)
 {
     vibe_event c; __builtin_memset(&c, 0, sizeof c); c.type = (uint8_t)type; c.id = (uint8_t)id; c.down = (uint8_t)down; c.value = value;
@@ -201,7 +210,7 @@ static void mpc_in(const vibe_event *e)
         case 73: mpc_act(MA_SREC, down, 0); break;
         case 80: if (down) mpc_act(MA_SEQREC, 1, 0); break;
         case 11: mpc_act(MA_REPEAT, down, 0); break;
-        case 53: if (down) mpc_act(MA_TAP, 1, 0); break;
+        case 53: mpc_tap_held = down; if (down) mpc_act(MA_TAP, 1, 0); break;   /* (held: the big encoder is the tempo) */
         case 9: if (down) { mpc_erase = 1; mpc_erase_used = 0; } else mpc_erase = 0;
                 mpc_act(MA_ERASE, down, down ? 0 : (float)mpc_erase_used); break;
         case 55: case 54:                        /* the pages · in 16 LEVELS the octave (SHIFT: UNDO / REDO, above) */
@@ -217,6 +226,7 @@ static void mpc_in(const vibe_event *e)
         return;
     }
     if (kind == 0xB0 && ch == 0) {               /* knobs, the fader, the encoder, MAIN VOLUME */
+        if (d1 == 100 && mpc_tap_held) { mpc_act(MA_BPM, 1, d2 < 64 ? (float)d2 : (float)(d2 - 128)); return; }
         if (d1 == 100) { mpc_ev(VIBE_EV_ENCODER, VE_DATA, 0, d2 < 64 ? (float)d2 : (float)(d2 - 128)); return; }
         if (d1 == 19) { float x = d2 / 127.0f; mpc_vol = x * x; return; }
         int last = mpc_cc[d1] - 1; mpc_cc[d1] = (int16_t)(d2 + 1);   /* (absolute: the turn since the last value) */
