@@ -1,0 +1,36 @@
+<!-- ZVAMPLER cheat sheet: an HTML fragment the emulator and the plugin show right of the device (tools/build.sh copies
+     it to runtime/web/firmware/sampler.cheat.html). Styles: .cheat in runtime/web/css/vibe.css. Keep it short – it sits
+     beside the device while you play. Sven's full German one: cheatsheet-de.html. -->
+<h2>ZVAMPLER <small>2.0 · sampler · sequencer · synth</small></h2>
+<p class="dim">A noise → a pad in a second · a loop → CHOP → play it · PLAY → a beat.<br>
+First start: a demo kit on bank A and a demo beat – just press <b>PLAY</b>.<br>
+The six colour keys each have pages: <b>the same key again</b> (MPK: <b>TAP TEMPO</b>) = the next page. Encoders 1–4 = the four values on screen.</p>
+
+<h3>Right away</h3>
+<table>
+  <tr><td><span class="k">REC</span> + <span class="k">Pad</span></td><td>on SAMPLE: hold both = the pad records IN 1 · on every other page REC records the beat</td></tr>
+  <tr><td><span class="k">PLAY</span></td><td>the beat on / off · <span class="k">SHIFT</span>+<span class="k">PLAY</span> = record pads and keys into the selected track</td></tr>
+  <tr><td><span class="k c" style="background:#B38CFF">SEQ</span> held + pad</td><td>NOTE REPEAT in time</td></tr>
+  <tr><td><span class="k">SHIFT</span> + K1–K6</td><td>Pads 1–6 – play without pads or a keyboard</td></tr>
+  <tr><td><span class="k c" style="background:#FF5A8A">CHOP</span> 2×</td><td>the sample in slices onto the next free bank</td></tr>
+  <tr><td>Drag &amp; drop</td><td>plugin: drop a sample from the DAW or the desktop onto a pad</td></tr>
+  <tr><td><span class="k">SHIFT</span>+<span class="k">REC</span></td><td>RESAMPLE – one pass of the beat onto the next free pad</td></tr>
+  <tr><td><span class="k">MENU</span></td><td>bank A–D · keys: F6 KEYS PAD (a key per pad) / KEYS MEL (the pad in tune)</td></tr>
+</table>
+
+<h3>The six areas</h3>
+<table>
+  <tr><td><span class="k c" style="background:#FFB020">SAMPLE</span><br>EDIT LOAD RECORD PAD</td><td>start · end · pitch · fine (cents, SHIFT: tenths) · <b>DATA = zoom</b> · a loop shows its bars and tempo (green = the SEQ's) · LOAD WAV / MP3 · PAD: mode, direction, copy, empty</td></tr>
+  <tr><td><span class="k c" style="background:#6EE7A8">SOUND</span><br>ENV FILTER CRUSH SEND</td><td>per pad: attack, release, gain, mute group · filter, reso, drive · bit crusher (the old 12 / 8 bit machines) · delay and reverb send</td></tr>
+  <tr><td><span class="k c" style="background:#3FA9F5">FX</span><br>DELAY REVERB MOD PHASER MASTER PERFORM</td><td>the project's effects · MOD and PHASER get what tracks send them (SEQ · SENDS) · MASTER: glue, tape, volume · PERFORM: pads 9–16 are effects while held</td></tr>
+  <tr><td><span class="k c" style="background:#FF5A8A">CHOP</span></td><td>HITS / EVEN, slices, sensitivity · DATA = a cut, B = move it, knob 4 = zoom · F1 add, F2 delete · ENTER = onto the pads</td></tr>
+  <tr><td><span class="k c" style="background:#B38CFF">SEQ</span><br>TRACKS TRACK MIX SENDS SYNTH AUTO SETUP</td><td><b>TRACKS</b>: 16 tracks, each its own length · playing: pad n = track n on / off · SHIFT+pad = select it only · ENTER = the track's notes · <b>TRACK</b>: DATA = a note, F1 widens the selection, A move, B velocity · <b>F5 TYPE</b>: SEQUENCE · SAMPLE · MIDI OUT · SYNTH · <b>MIX / SENDS</b>: all 16 at a glance – MIX: a frame round four tracks (pad / DATA moves it), B = the row (VOL PAN FILTER), knobs 1–4 = that row for the four · SENDS: pad / DATA / B = the track, knobs 1–4 = its four sends · F1 STOP, F2 SOLO · <b>SYNTH</b>: a SYNTH track's built-in OberVave synth, DATA = its page, keys play it, OCT −/+ · F4 SAVE SND = the sound as USER 71–99, in every project · <b>AUTO</b>: knob moves recorded with REC · <b>SETUP</b>: DATA = the row – tempo of this SEQ, each SEQ keeps its own (SHIFT: 0.1), swing, quantise, repeat · SEQ, bars, metronome, LAUNCH NOW / BAR / START</td></tr>
+  <tr><td><span class="k c" style="background:#FF6A1A">SONG</span><br>SONG PROJECT</td><td><b>SONG</b>: the SEQs in order, PLAY here plays it · F4 resample, F5 export WAV · <b>PROJECT</b>: 8 projects in memory, pad 1–8 = play one (on the SEQ's end) · knob 2/3 = rename · F4 SAVE .zvp · F5 LOAD (F6 KIT ONLY: just its pads) · F6 SAVE SET .zvs</td></tr>
+</table>
+
+<h3>PERFORM: pads 9–16, held = on</h3>
+<table>
+  <tr><td>9–12</td><td>STUTTER 1/4 · 1/8 · 1/16 · 1/32</td></tr>
+  <tr><td>13–16</td><td>TAPE STOP · REVERSE · FILTER · GATE</td></tr>
+</table>
+<p class="dim">Kit, effects, patterns and songs save themselves. New samples: SAVE (F5) writes them as WAV into <i>VIBE FM/sampler/</i> – * in the header = not saved yet. A DAW or a MIDI clock sets the tempo (green).</p>

@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZVAMPLER Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: the device screen as the motif – the six K keys in their real colours on top, then paths, questions, test.
+   Dark only on purpose: that is how the VIBE display looks. */
+:root {
+  color-scheme: dark;
+  --bg: #121018; --panel: #1b1824; --panel2: #24202f; --line: #343044;
+  --fg: #ece8f4; --dim: #a29db3; --faint: #6f6a80;
+  --k1: #FFB020; --k2: #6EE7A8; --k3: #3FA9F5; --k4: #FF5A8A; --k5: #B38CFF; --k6: #FF6A1A;
+  --ok: #6EE7A8;
+  --f-display: "Oxanium", "Eurostile", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.6 var(--f-body); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; display: grid; gap: 44px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.15 }
+h1 { font-size: clamp(30px, 6vw, 46px); letter-spacing: .02em }
+h2 { font-size: 24px; letter-spacing: .02em }
+h3 { font-size: 17px }
+p { margin: 0 }
+.lead { color: var(--dim); max-width: 62ch }
+.eyebrow { font: 700 11px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint) }
+.k { display: inline-block; font: 700 12px/1 var(--f-mono); padding: 4px 7px 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); color: var(--fg); white-space: nowrap }
+.k.c { color: #141018; border-color: transparent }
+section { display: grid; gap: 18px }
+.sechead { display: grid; gap: 6px }
+
+/* Kopf */
+header { display: grid; gap: 14px }
+.logo { display: flex; gap: 6px; align-items: center }
+.logo i { width: 22px; height: 8px; border-radius: 2px; display: block }
+.howto { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--dim); font-size: 14px }
+
+/* Bereiche */
+.ks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px }
+.kbtn { appearance: none; border: 0; border-radius: 8px; padding: 12px 8px 10px; cursor: pointer; text-align: left; color: #141018; display: grid; gap: 2px; opacity: .55; transition: opacity .15s, transform .15s }
+.kbtn b { font: 700 11px/1 var(--f-mono); letter-spacing: .08em }
+.kbtn span { font: 700 15px/1.1 var(--f-display) }
+.kbtn[aria-pressed="true"] { opacity: 1; transform: translateY(-2px) }
+.kbtn:hover { opacity: .85 }
+.kbtn:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px }
+@media (max-width: 640px) { .ks { grid-template-columns: repeat(3, 1fr) } }
+
+.screen { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; border-bottom: 1px solid var(--line); background: var(--panel2) }
+.chip { appearance: none; border: 1px solid var(--line); background: transparent; color: var(--dim); font: 700 12px/1 var(--f-mono); letter-spacing: .06em; padding: 7px 10px; border-radius: 5px; cursor: pointer }
+.chip[aria-pressed="true"] { background: var(--acc); color: #141018; border-color: var(--acc) }
+.pagebody { padding: 18px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) }
+@media (max-width: 760px) { .pagebody { grid-template-columns: minmax(0, 1fr) } }
+.pagebody .what { display: grid; gap: 10px; align-content: start }
+.pagebody .what h3 { color: var(--acc); font-size: 22px }
+.tip { border-left: 3px solid var(--acc); padding: 6px 0 6px 12px; color: var(--fg); font-size: 14px }
+.ctl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; align-items: baseline; font-size: 14px; margin: 0 }
+.ctl dt { justify-self: start }
+.ctl dd { margin: 0; color: var(--dim) }
+.ctl dd b { color: var(--fg); font-weight: 600 }
+.enc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px }
+.enc div { background: var(--panel2); border-radius: 6px; padding: 8px; display: grid; gap: 2px; min-width: 0 }
+.enc small { font: 700 10px/1 var(--f-mono); color: var(--faint); letter-spacing: .08em }
+.enc span { font: 600 13px/1.25 var(--f-body); overflow-wrap: anywhere }
+.soft { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px }
+.soft div { background: var(--panel2); border-radius: 4px; padding: 6px 4px; text-align: center; font: 700 10px/1.2 var(--f-mono); color: var(--dim); overflow-wrap: anywhere; display: grid; gap: 2px }
+.soft div small { color: var(--faint); font-size: 9px }
+.soft div.empty { opacity: .35 }
+
+/* Lernpfade */
+.paths { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 16px }
+@media (max-width: 760px) { .paths { grid-template-columns: minmax(0, 1fr) } }
+.plist { display: grid; gap: 6px; align-content: start }
+.pbtn { appearance: none; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 8px; padding: 10px 12px; cursor: pointer; text-align: left; display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 10px; align-items: center; font: 500 14px/1.3 var(--f-body) }
+.pbtn i { width: 8px; height: 28px; border-radius: 2px }
+.pbtn em { font: 700 11px/1 var(--f-mono); font-style: normal; color: var(--faint) }
+.pbtn em.done { color: var(--ok) }
+.pbtn[aria-pressed="true"] { background: var(--panel2); border-color: var(--faint) }
+.pview { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; gap: 16px; align-content: start; min-width: 0 }
+.pview .goal { color: var(--dim) }
+.bar { height: 4px; background: var(--panel2); border-radius: 2px; overflow: hidden }
+.bar i { display: block; height: 100%; background: var(--acc); transition: width .25s }
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: s }
+ol.steps li { counter-increment: s }
+ol.steps label { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--panel2); cursor: pointer; align-items: start }
+ol.steps input { appearance: none; width: 22px; height: 22px; border: 2px solid var(--faint); border-radius: 50%; margin: 1px 0 0; display: grid; place-items: center; cursor: pointer; font: 700 11px/1 var(--f-mono); color: var(--faint) }
+ol.steps input::before { content: counter(s) }
+ol.steps input:checked { background: var(--acc); border-color: var(--acc) }
+ol.steps input:checked::before { content: "✓"; color: #141018 }
+ol.steps input:checked + span { color: var(--dim) }
+ol.steps span { min-width: 0 }
+.hear { font-size: 13px; color: var(--dim); display: block; margin-top: 3px }
+.pnav { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.btn { appearance: none; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); font: 600 13px/1 var(--f-body); padding: 10px 14px; border-radius: 6px; cursor: pointer }
+.btn.primary { background: var(--acc); border-color: var(--acc); color: #141018 }
+
+/* Fragen */
+.search { width: 100%; background: var(--panel); border: 1px solid var(--line); color: var(--fg); font: 16px/1.3 var(--f-body); padding: 12px 14px; border-radius: 8px }
+.faq { display: grid; gap: 6px }
+.faq details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px }
+.faq summary { cursor: pointer; padding: 12px 14px; font-weight: 600; list-style: none; display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; gap: 12px; align-items: center }
+.faq summary::-webkit-details-marker { display: none }
+.faq summary i { width: 6px; height: 18px; border-radius: 2px }
+.faq summary::after { content: "+"; font: 700 16px/1 var(--f-mono); color: var(--faint) }
+.faq details[open] summary::after { content: "–" }
+.faq .ans { padding: 0 14px 14px 32px; color: var(--dim) }
+.faq .ans b { color: var(--fg) }
+.none { color: var(--faint); padding: 8px 2px }
+
+/* Test */
+.quiz { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; gap: 14px; --acc: var(--k5) }
+.qopts { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+@media (max-width: 560px) { .qopts { grid-template-columns: minmax(0, 1fr) } }
+.qopt { appearance: none; text-align: left; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); padding: 12px; border-radius: 8px; cursor: pointer; font: 500 14px/1.35 var(--f-body) }
+.qopt.right { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok) }
+.qopt.wrong { border-color: var(--k4); opacity: .7 }
+.qfb { min-height: 1.6em; color: var(--dim) }
+.qtop { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap }
+.score { font: 700 13px/1 var(--f-mono); color: var(--dim) }
+footer { color: var(--faint); font-size: 13px }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo" aria-hidden="true"><i style="background:var(--k1)"></i><i style="background:var(--k2)"></i><i style="background:var(--k3)"></i><i style="background:var(--k4)"></i><i style="background:var(--k5)"></i><i style="background:var(--k6)"></i></div>
+  <h1>ZVAMPLER Guide</h1>
+  <p class="lead">Sampler, sequencer and synth for the VIBE, version 2.0. Click through the six areas, work along the learning paths, look things up or test yourself. Your progress stays in this browser.</p>
+  <div class="howto">
+    <span><span class="k">Same K key again</span> = next page</span>
+    <span>on the MPK: <span class="k">TAP TEMPO</span></span>
+    <span><span class="k">ENC 1–4</span> = the four values on screen</span>
+    <span><span class="k">SHIFT</span> + knob = finer</span>
+  </div>
+</header>
+
+<section id="areas">
+  <div class="sechead">
+    <span class="eyebrow">The map</span>
+    <h2>Six areas, each with pages</h2>
+    <p class="lead">Pick an area and a page to see what the knobs and F keys do there. Clicking the same K key again moves to the next page, as on the device.</p>
+  </div>
+  <div class="ks" id="ks" role="group" aria-label="Areas"></div>
+  <div class="screen" id="screen">
+    <div class="chips" id="chips" role="group" aria-label="Pages"></div>
+    <div class="pagebody" id="pagebody"></div>
+  </div>
+</section>
+
+<section id="paths">
+  <div class="sechead">
+    <span class="eyebrow">Step by step</span>
+    <h2>Learning paths</h2>
+    <p class="lead">Each path is a short exercise on the device. Tick the steps as you go. The order is a suggestion; start anywhere.</p>
+  </div>
+  <div class="paths">
+    <div class="plist" id="plist"></div>
+    <div class="pview" id="pview"></div>
+  </div>
+</section>
+
+<section id="howto">
+  <div class="sechead">
+    <span class="eyebrow">Look it up</span>
+    <h2>How do I …?</h2>
+  </div>
+  <input class="search" id="q" type="search" placeholder="Search: tempo, melody, clear, song, save …" autocomplete="off">
+  <div class="faq" id="faq"></div>
+</section>
+
+<section id="test">
+  <div class="sechead">
+    <span class="eyebrow">Self test</span>
+    <h2>Got it?</h2>
+  </div>
+  <div class="quiz" id="quiz"></div>
+</section>
+
+<footer>ZVAMPLER 2.0 · 31 Oct 2026</footer>
+</div>
+
+<script>
+const K = (t, c) => c ? `<span class="k c" style="background:var(--${c})">${t}</span>` : `<span class="k">${t}</span>`;
+
+/* ---- the areas ---- */
+const AREAS = [
+ { id: 'k1', key: 'K1', name: 'SAMPLE', pages: [
+  { n: 'EDIT', what: 'Trim and tune the selected pad.', tip: 'A loop of whole bars shows its bars and tempo top right. Green means it matches the SEQ tempo exactly.',
+    enc: ['START', 'END', 'PITCH (semitones)', 'FINE (cents)'], soft: ['LOAD', 'INPUT', 'MODE', 'REV / FWD', 'SAVE', 'KEYS PAD / MEL'],
+    ctl: [[K('DATA'), '<b>Zoom</b> up to ×4096, around START (or END if you turned END last)'], [K('REC') + ' + ' + K('Pad'), 'hold both: the pad records from <b>IN 1</b>'], [K('REC'), 'alone: the selected pad (a full one: press twice to replace)'], [K('F6'), '<b>KEYS MEL</b>: the keys play the pad in tune, C4 = as sampled'], [K('SHIFT') + ' + ' + K('F6'), 'FULL LEVEL']] },
+  { n: 'LOAD', what: 'Load WAV or MP3 files from the card onto a pad.', tip: 'In the plugin it is quicker to drag a sample from the DAW or the desktop onto a pad.',
+    ctl: [[K('DATA'), 'pick a file or folder'], [K('ENTER'), 'load it or open the folder'], ['◀ BACK', 'top of the list: one folder up']] },
+  { n: 'RECORD', what: 'Choose the input and record.', tip: 'REC records a sound only on SAMPLE. On every other page REC records the beat.',
+    ctl: [[K('REC') + ' + ' + K('Pad'), 'the pad records from the input']] },
+  { n: 'PAD', what: 'A list of everything you can do with the selected pad.', tip: 'COPY TO ANOTHER PAD puts a single chop on any pad: choose it, then tap the target pad.',
+    ctl: [[K('DATA'), 'pick an entry'], [K('ENTER'), 'do it'], ['MODE', '1-SHOT · GATE (only while held) · LOOP'], ['DIRECTION', 'forward or reverse'], ['KEYS', 'one key per pad, or melodic'], ['LEVEL', 'FULL: always full volume'], ['SAVE / SAVE ALL NEW', 'save new samples as WAV'], ['EMPTY THIS PAD', 'clear the pad (ENTER twice)']] }
+ ]},
+ { id: 'k2', key: 'K2', name: 'SOUND', pages: [
+  { n: 'ENV', what: 'Envelope and level of the selected pad.', tip: 'MUTE GRP: pads in the same group cut each other off, as with closed and open hi-hats.', enc: ['ATTACK', 'RELEASE', 'GAIN', 'MUTE GRP'] },
+  { n: 'FILTER', what: 'A filter per pad.', tip: 'Drive before the filter thickens thin samples.', enc: ['FILTER', 'RESO', 'DRIVE', '–'] },
+  { n: 'CRUSH', what: 'The sound of the old 12 and 8 bit samplers.', tip: 'QUALITY picks fixed steps, CRUSH removes bits smoothly.', enc: ['QUALITY', 'CRUSH', '–', '–'] },
+  { n: 'SEND', what: 'How much of this pad goes to the delay and the reverb.', tip: 'These are per-pad sends. Per-track sends are on SEQ · SENDS.', enc: ['DELAY', 'REVERB', '–', '–'] }
+ ]},
+ { id: 'k3', key: 'K3', name: 'FX', pages: [
+  { n: 'DELAY', what: 'The project delay, in time with the tempo.', tip: 'How much a pad sends to it is set on SOUND · SEND.', enc: ['TIME', 'FEEDBACK', '–', '–'] },
+  { n: 'REVERB', what: 'The project reverb.', tip: '', enc: ['SIZE', 'DAMP', '–', '–'] },
+  { n: 'MOD', what: 'Chorus or flanger.', tip: 'MOD and PHASER only get what tracks send them on SEQ · SENDS. Without a send they stay silent.', enc: ['CHORUS / FLANGER', 'RATE', 'DEPTH', 'FEEDBACK'] },
+  { n: 'PHASER', what: 'A phaser with 4, 6 or 8 stages.', tip: 'Like MOD: it only hears the tracks\' sends.', enc: ['RATE', 'DEPTH', 'FEEDBACK', 'STAGES'] },
+  { n: 'MASTER', what: 'The main output.', tip: 'Glue is a bus compressor, Tape adds saturation.', enc: ['GLUE', 'TAPE', 'VOLUME', '–'] },
+  { n: 'PERFORM', what: 'While this page is open, pads 9–16 are effects. Hold = on.', tip: 'Great for breaks and transitions while the beat plays.',
+    ctl: [['Pads 9–12', 'STUTTER 1/4 · 1/8 · 1/16 · 1/32'], ['Pad 13', 'TAPE STOP'], ['Pad 14', 'REVERSE'], ['Pad 15', 'FILTER (sweeps down)'], ['Pad 16', 'GATE']] }
+ ]},
+ { id: 'k4', key: 'K4', name: 'CHOP', pages: [
+  { n: 'CHOP', what: 'Cut a sample into slices and lay them on the pads.', tip: 'Pressing K4 twice is enough: the selected sample lands in slices on the next free bank.',
+    enc: ['HITS / EVEN', 'SLICES', 'SENSITIVITY', 'ZOOM'], soft: ['ADD CUT', 'DEL CUT', 'AUTO', '', '', 'KEYS'],
+    ctl: [[K('DATA'), 'pick a cut'], [K('B'), 'move the cut (SHIFT: fine)'], [K('F1'), 'a cut where the sample is playing now'], [K('F3'), 'AUTO: back to the detected cuts'], [K('ENTER') + ' / ' + K('K4'), 'onto the pads'], ['Pads', 'play from their cut here (pad 1 = cut 1)'], [K('SHIFT') + ' + ' + K('Pad'), 'choose another sample to chop']] }
+ ]},
+ { id: 'k5', key: 'K5', name: 'SEQ', pages: [
+  { n: 'TRACKS', what: '16 tracks T1–T16, each with its own length (1–8 bars). The SEQ 1–16 strip is at the top.', tip: 'While the beat plays, pad n switches track n on or off (with LAUNCH BAR, on the next bar). In the plugin: the first click selects a track, a click on the selected one switches it.',
+    soft: ['STEP', 'TRACKS', 'UNDO', 'CLR TRK', 'SEQS', 'ERASE'],
+    ctl: [[K('DATA'), 'pick a track; all the way up: the SEQ field'], [K('ENTER'), 'the track\'s notes (TRACK)'], [K('SHIFT') + ' + ' + K('Pad'), 'select a track without switching it'], [K('SHIFT') + ' + ' + K('PLAY'), 'record into the selected track'], [K('F5') + ' SEQS', 'pads 1–16 = SEQ 1–16'], ['Change SEQ', 'DATA up to the SEQ field, press, turn, press again'], [K('K5') + ' held + pad', 'NOTE REPEAT in time']] },
+  { n: 'TRACK', what: 'The selected track\'s notes on a timeline, one lane per sound.', tip: 'F1 widens the selection: NOTE → SOUND → BAR → ALL. Everything then applies to all selected notes.',
+    enc: ['LENGTH', 'VELOCITY', 'SOUND', 'GRID'], soft: ['STEP / SELECT', 'SOLO / QUANT', 'UNDO', 'CLR TRK / COPY', 'TYPE / DONE', 'QUANT ALL / DELETE'],
+    ctl: [[K('DATA'), 'pick a note'], [K('A'), 'move it (SHIFT: 1/64)'], [K('B'), 'velocity'], [K('F5') + ' TYPE', 'SEQUENCE → SAMPLE → MIDI OUT → SYNTH'], [K('F1') + ' STEP', 'tap a step = on/off, hold it + a knob = edit'], [K('RETURN'), 'drop the selection, again = back to the 16']] },
+  { n: 'MIX', what: 'The mixer: all 16 tracks with fader, meter, pan and filter.', tip: 'A frame marks four tracks; knobs 1–4 turn the chosen row (B) for those four, like four faders on a desk.',
+    enc: ['track 1 of the frame', 'track 2', 'track 3', 'track 4'], soft: ['STOP', 'SOLO', '', '', '', ''],
+    ctl: [[K('DATA') + ' / pad', 'move the frame of four tracks'], [K('B'), 'the row: VOL · PAN · FILTER'], [K('A'), 'PAN of the selected track'], ['MIDI OUT track', 'its knob on VOL = channel 1–16']] },
+  { n: 'SENDS', what: 'Every track\'s sends to delay, reverb, mod and phaser.', tip: 'Without a send here, MOD and PHASER stay silent.', enc: ['DELAY', 'REVERB', 'MOD', 'PHASER'], ctl: [[K('DATA') + ' / ' + K('B') + ' / pad', 'pick the track']] },
+  { n: 'SYNTH', what: 'The built-in OberVave synth of a SYNTH track. At most 4 SYNTH tracks.', tip: 'The keys play it at their real note, pads are note 36 + pad. Edited sounds get a * and are saved with the project.',
+    enc: ['value 1', 'value 2', 'value 3', 'value 4'], soft: ['STEP', 'SOLO', 'UNDO', 'SAVE SND', 'TYPE', 'RELOAD'],
+    ctl: [[K('DATA'), 'page: PLAY · OSC 1 · OSC 2 · FILTER · AMP ENV · LFO · ARP …'], [K('B'), 'another track'], ['OCT − / +', 'shift the keys by octaves (±3)'], [K('F4') + ' SAVE SND', 'save the sound as USER 71–99: DATA the place, knobs 2 / 3 the name, F4 saves, RETURN cancels. It shows under PROGRAM in every project'], [K('F6') + ' twice', 'RELOAD: back to the program as it was']] },
+  { n: 'AUTO', what: 'Record and edit knob moves: volume, filter, delay, reverb, pan.', tip: 'To record: beat playing, REC on, turn the track knobs. While you turn, it overwrites.',
+    soft: ['ADD', 'DELETE', 'UNDO', 'CLEAR', 'DONE', 'SMOOTH'],
+    ctl: [['ENC 1', 'which knob'], [K('DATA'), 'pick a point'], [K('A'), 'when'], [K('B'), 'how much'], ['ENC 4', 'grid']] },
+  { n: 'SETUP', what: 'Tempo and settings. Two rows: DATA picks the row, the encoders set it.', tip: 'Metronome on REC: recording counts in one bar from a stop.',
+    enc: ['BPM / SEQ', 'SWING / TRACK BARS', 'QUANT / METRO', 'REPEAT / LAUNCH'], soft: ['METRO', 'AT THE BAR', 'TYPE', 'CLR ALL', 'COPY', 'GROOVE'],
+    ctl: [['Tempo', 'each SEQ keeps its own: the knob sets the playing SEQ\'s, a SEQ that never got one takes the tempo playing'], [K('SHIFT') + ' + ENC 1', 'tempo in 0.1 steps'], ['LAUNCH', 'NOW at once · BAR on the next one · START the track begins at its bar 1'], [K('F6') + ' GROOVE', 'swing presets 50 · 54 · 58 · 62 · 66 · 67']] }
+ ]},
+ { id: 'k6', key: 'K6', name: 'SONG', pages: [
+  { n: 'SONG', what: 'The order of the SEQs. PLAY on this page plays the song.', tip: 'On every other page PLAY plays only the current SEQ.',
+    enc: ['STEP', 'WHICH SEQ', 'HOW OFTEN', '–'], soft: ['SONG', 'INSERT', 'DELETE', 'RESAMPLE', 'EXPORT', ''],
+    ctl: [['Pads 1–16', 'the selected step plays SEQ 1–16'], [K('F5') + ' twice', 'export the song as WAV']] },
+  { n: 'PROJECT', what: 'Up to 8 projects in memory at once, each with 64 pads, 16 SEQs, song, mix and tempo.', tip: 'While the beat plays, pads 1–8 switch seamlessly when the SEQ ends.',
+    enc: ['–', 'NAME: POSITION', 'NAME: LETTER', '–'], soft: ['NEW', 'COPY HERE', 'CLEAR', 'SAVE', 'LOAD', 'SAVE SET'],
+    ctl: [['Pads 1–8', 'play this project'], [K('F4'), 'save as Name.zvp in VIBE FM/sampler/'], [K('F5'), 'load; in the browser F6 KIT ONLY loads just the pads'], [K('F6'), 'all projects as SET.zvs']] }
+ ]}
+];
+
+const LS = { get(k, d) { try { const v = localStorage.getItem('zv.' + k); return v == null ? d : JSON.parse(v) } catch { return d } }, set(k, v) { try { localStorage.setItem('zv.' + k, JSON.stringify(v)) } catch {} } };
+let ai = LS.get('area', 0), pi = LS.get('page', 0);
+
+function drawAreas() {
+  const ks = document.getElementById('ks');
+  ks.innerHTML = AREAS.map((a, i) => `<button class="kbtn" style="background:var(--${a.id})" aria-pressed="${i === ai}" data-i="${i}"><b>${a.key}</b><span>${a.name}</span></button>`).join('');
+  ks.querySelectorAll('.kbtn').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i;
+    if (i === ai) pi = (pi + 1) % AREAS[ai].pages.length; else { ai = i; pi = 0 }   /* as on the device: the same key = the next page */
+    LS.set('area', ai); LS.set('page', pi); drawAreas();
+  });
+  const a = AREAS[ai]; if (pi >= a.pages.length) pi = 0;
+  const scr = document.getElementById('screen'); scr.style.setProperty('--acc', `var(--${a.id})`);
+  const ch = document.getElementById('chips');
+  ch.innerHTML = a.pages.map((p, j) => `<button class="chip" aria-pressed="${j === pi}" data-j="${j}">${p.n}</button>`).join('') +
+    (a.pages.length > 1 ? `<span class="eyebrow" style="align-self:center;margin-left:auto">${a.key} again = next</span>` : '');
+  ch.querySelectorAll('.chip').forEach(b => b.onclick = () => { pi = +b.dataset.j; LS.set('page', pi); drawAreas() });
+  const p = a.pages[pi];
+  let right = '';
+  if (p.enc) right += `<div><span class="eyebrow">Encoders 1–4</span><div class="enc" style="margin-top:6px">${p.enc.map((e, k) => `<div><small>ENC ${k + 1}</small><span>${e}</span></div>`).join('')}</div></div>`;
+  if (p.soft) right += `<div><span class="eyebrow">F keys</span><div class="soft" style="margin-top:6px">${p.soft.map((e, k) => `<div class="${e ? '' : 'empty'}"><small>F${k + 1}</small>${e || '·'}</div>`).join('')}</div></div>`;
+  if (p.ctl) right += `<dl class="ctl">${p.ctl.map(([t, d]) => `<dt>${t.startsWith('<') ? t : K(t)}</dt><dd>${d}</dd>`).join('')}</dl>`;
+  document.getElementById('pagebody').innerHTML = `<div class="what"><span class="eyebrow">${a.name} · ${p.n}</span><h3>${p.n}</h3><p>${p.what}</p>${p.tip ? `<p class="tip">${p.tip}</p>` : ''}</div><div style="display:grid;gap:14px;align-content:start;min-width:0">${right}</div>`;
+}
+
+/* ---- learning paths ---- */
+const PATHS = [
+ { id: 'beat', c: 'k5', t: 'Your first beat', goal: 'Start the demo beat and switch tracks on and off live.', steps: [
+  ['Press ' + K('PLAY') + '.', 'The demo beat on bank A plays.'],
+  ['Press ' + K('K5 SEQ', 'k5') + '. You are on TRACKS and see the 16 tracks.', 'Tiles with lines are tracks with notes.'],
+  ['While the beat plays, press pad 2.', 'Track T2 stops on the next bar. Press again to bring it back.'],
+  ['Try a few pads and build a break.', ''],
+  [K('STOP') + ' stops; twice = back to the start.', '']
+ ]},
+ { id: 'smp', c: 'k1', t: 'A sound on a pad', goal: 'Record something, trim it and tune it.', steps: [
+  ['Press ' + K('K1 SAMPLE', 'k1') + '. The page says EDIT.', ''],
+  ['Pick an empty pad (tap it), or replace a full one by pressing twice.', ''],
+  ['Hold ' + K('REC') + ' and the pad together and play into IN 1.', 'The pad records.'],
+  ['Encoder 1 START and 2 END: turn away the silence at both ends.', K('DATA') + ' zooms in when it needs to be exact.'],
+  ['Encoder 3 PITCH tunes in semitones, 4 FINE in cents.', ''],
+  ['Play the pad. Done.', 'Save as WAV: ' + K('F5') + ' SAVE. A * in the header means not saved yet.']
+ ]},
+ { id: 'chop', c: 'k4', t: 'Chop a loop', goal: 'Cut a drum loop into slices and replay it.', steps: [
+  ['Load a loop: ' + K('K1 SAMPLE', 'k1') + ' → LOAD (K1 again), pick the file with ' + K('DATA') + ', ' + K('ENTER') + '.', 'Or drag it onto a pad in the plugin.'],
+  ['Press ' + K('K4 CHOP', 'k4') + '.', 'You see the waveform with the detected hits.'],
+  ['Encoder 1 HITS (by hits) or EVEN (equal length), encoder 2 how many, encoder 3 sensitivity.', 'The pads already play from their cut.'],
+  ['A cut in the wrong place? ' + K('DATA') + ' picks it, ' + K('B') + ' moves it.', ''],
+  [K('K4 CHOP', 'k4') + ' again (or ' + K('ENTER') + ').', 'The slices are on the next free bank. Switch banks with ' + K('MENU') + '.'],
+  ['Play the slices in a new order.', '']
+ ]},
+ { id: 'mel', c: 'k1', t: 'A melody from a sample', goal: 'Play your own sample in tune on the keys and record it.', steps: [
+  ['Select the pad with your sample.', ''],
+  [K('K1 SAMPLE', 'k1') + ', then ' + K('F6') + ' until the display says KEYS MEL.', 'C4 sounds as recorded. Lower is slower, higher is faster.'],
+  ['For long notes: ' + K('K1') + ' → PAD → MODE to GATE.', 'The note then sounds only while the key is held.'],
+  [K('K5 SEQ', 'k5') + ' → TRACKS, pick a free track with ' + K('DATA') + '.', 'Type SEQUENCE or SAMPLE, not SYNTH or MIDI OUT.'],
+  ['SETUP: metronome on REC, then ' + K('SHIFT') + ' + ' + K('PLAY') + '.', 'One bar count-in, then it records.'],
+  ['Play the melody on the keys. ' + K('STOP') + ' ends it.', ''],
+  [K('ENTER') + ' on the track opens its notes. ' + K('F6') + ' QUANT ALL snaps them to the grid.', 'Single notes: DATA picks, A moves, B sets velocity.']
+ ]},
+ { id: 'tracks', c: 'k5', t: 'Record pads', goal: 'Record your own drum track and tidy it up.', steps: [
+  [K('K5 SEQ', 'k5') + ' → TRACKS, pick an empty track with ' + K('DATA') + '.', ''],
+  ['SETUP (press K5 until it shows): tempo on encoder 1, quantise on encoder 3 at 1/16.', ''],
+  [K('SHIFT') + ' + ' + K('PLAY') + ' and play the pads.', 'The track loops; every pass adds to it.'],
+  ['Even hi-hats: hold ' + K('K5') + ' + pad = NOTE REPEAT.', 'Set its grid in SETUP under REPEAT.'],
+  ['Wrong hit? ' + K('F3') + ' UNDO.', ''],
+  ['Track length: encoder 1 on TRACK (1–8 bars).', '']
+ ]},
+ { id: 'synth', c: 'k5', t: 'A synth track', goal: 'Use the built-in synth on a track.', steps: [
+  [K('K5 SEQ', 'k5') + ' → TRACKS, pick a track, ' + K('ENTER') + '.', 'You are on the track\'s page.'],
+  [K('F5') + ' TYPE until it says SYNTH.', 'SEQUENCE → SAMPLE → MIDI OUT → SYNTH.'],
+  ['Tap K5 until SYNTH. ' + K('DATA') + ' pages through the sections, encoders 1–4 set them.', 'On PLAY: PROGRAM, CUTOFF, RESO, RELEASE.'],
+  ['Play it on the keys. OCT − / + for octaves.', ''],
+  ['Record as usual: ' + K('SHIFT') + ' + ' + K('PLAY') + '.', ''],
+  ['Like it? ' + K('F4') + ' SAVE SND, give it a name, ' + K('F4') + ' again.', 'It is now a USER program (71–99) in every project.'],
+  ['Lost the sound? ' + K('F6') + ' twice = RELOAD.', 'At most 4 SYNTH tracks per project.']
+ ]},
+ { id: 'mix', c: 'k3', t: 'Mixing and effects', goal: 'Balance the tracks and send them to effects.', steps: [
+  [K('K5') + ' until MIX. Pad n selects track n.', ''],
+  ['The frame marks four tracks. Knobs 1–4 are their faders. ' + K('B') + ' switches to PAN or FILTER.', 'DATA or a pad moves the frame.'],
+  [K('F2') + ' SOLO to compare, ' + K('F1') + ' STOP switches the track off.', ''],
+  ['Chorus or phaser: raise the send on SENDS, then set ' + K('K3 FX', 'k3') + ' → MOD / PHASER.', 'Without a send MOD and PHASER stay silent.'],
+  [K('K3 FX', 'k3') + ' → MASTER: Glue and Tape for the main output.', ''],
+  ['Live: ' + K('K3 FX', 'k3') + ' → PERFORM, hold pads 9–16.', 'Stutter, tape stop, reverse, filter, gate.']
+ ]},
+ { id: 'song', c: 'k6', t: 'Song and saving', goal: 'Chain several SEQs into a song and save it.', steps: [
+  ['Make a second SEQ: SETUP → ' + K('F5') + ' COPY, then change the copy.', ''],
+  [K('K6 SONG', 'k6') + '. Encoder 1 step, 2 which SEQ, 3 how often.', ''],
+  [K('F1') + ' INSERT for more steps.', 'Pads 1–16 set the step\'s SEQ directly.'],
+  [K('PLAY') + ' on this page plays the song.', ''],
+  [K('F5') + ' twice: export the song as WAV.', ''],
+  [K('K6') + ' again = PROJECT. ' + K('F4') + ' SAVE writes Name.zvp.', 'New samples are saved as WAV with it.']
+ ]}
+];
+let done = LS.get('done', {}), cur = LS.get('path', 0);
+const pcount = p => p.steps.filter((_, j) => done[p.id + j]).length;
+function drawPaths() {
+  const pl = document.getElementById('plist');
+  pl.innerHTML = PATHS.map((p, i) => { const n = pcount(p); return `<button class="pbtn" aria-pressed="${i === cur}" data-i="${i}"><i style="background:var(--${p.c})"></i><span>${p.t}</span><em class="${n === p.steps.length ? 'done' : ''}">${n === p.steps.length ? '✓' : n + '/' + p.steps.length}</em></button>` }).join('');
+  pl.querySelectorAll('.pbtn').forEach(b => b.onclick = () => { cur = +b.dataset.i; LS.set('path', cur); drawPaths() });
+  const p = PATHS[cur], n = pcount(p), v = document.getElementById('pview');
+  v.style.setProperty('--acc', `var(--${p.c})`);
+  v.innerHTML = `<div style="display:grid;gap:6px"><span class="eyebrow">Path ${cur + 1} of ${PATHS.length}</span><h3 style="font-size:22px">${p.t}</h3><p class="goal">${p.goal}</p></div>
+   <div class="bar"><i style="width:${n / p.steps.length * 100}%"></i></div>
+   <ol class="steps">${p.steps.map(([s, h], j) => `<li><label><input type="checkbox" id="st-${p.id}-${j}" ${done[p.id + j] ? 'checked' : ''} data-k="${p.id + j}"><span>${s}${h ? `<span class="hear">${h}</span>` : ''}</span></label></li>`).join('')}</ol>
+   <div class="pnav"><button class="btn" id="prst">Reset</button>${cur < PATHS.length - 1 ? `<button class="btn primary" id="pnext">Next: ${PATHS[cur + 1].t}</button>` : ''}</div>`;
+  v.querySelectorAll('input').forEach(c => c.onchange = () => { done[c.dataset.k] = c.checked; LS.set('done', done); drawPaths() });
+  v.querySelector('#prst').onclick = () => { p.steps.forEach((_, j) => delete done[p.id + j]); LS.set('done', done); drawPaths() };
+  const nx = v.querySelector('#pnext'); if (nx) nx.onclick = () => { cur++; LS.set('path', cur); drawPaths() };
+}
+
+/* ---- how do I ---- */
+const FAQ = [
+ ['k5', 'How do I change the tempo?', K('K5') + ' until SETUP, encoder 1 = BPM. Each SEQ keeps its own tempo, so a song can change tempo from SEQ to SEQ. ' + K('SHIFT') + ' + encoder 1 in 0.1 steps. A green tempo means a DAW or MIDI clock sets it.', 'bpm tempo speed'],
+ ['k1', 'How do I play a sample in tune (a melody)?', 'On ' + K('K1 SAMPLE', 'k1') + ' press ' + K('F6') + ' until <b>KEYS MEL</b>. The keys play the selected pad chromatically, C4 = as sampled. Record with SHIFT + PLAY into a SEQUENCE or SAMPLE track.', 'pitch keys mel melody 16 levels'],
+ ['k1', 'How do I clear a pad?', 'Hold ' + K('STOP') + ' + pad, twice. Or ' + K('K1') + ' → PAD → EMPTY THIS PAD, ' + K('ENTER') + ' twice.', 'delete empty clear'],
+ ['k1', 'How do I change the bank (A–D)?', K('MENU') + ' = next bank, ' + K('SHIFT') + ' + ' + K('MENU') + ' = previous. On the MPK: SHIFT + TAP TEMPO.', 'bank a b c d menu'],
+ ['k1', 'Why does REC not record a sound?', 'REC records a sound only on <b>SAMPLE</b>. Everywhere else REC records the beat into the selected track.', 'rec record sample mic'],
+ ['k5', 'How do I record pads into the beat?', K('SHIFT') + ' + ' + K('PLAY') + ' (or REC + PLAY) records into the selected track. With the metronome on REC it counts in one bar.', 'record overdub'],
+ ['k5', 'How do I fix sloppy timing?', 'On the track page (TRACK) with nothing selected: ' + K('F6') + ' QUANT ALL. For single notes: select, ' + K('F2') + ' QUANT. ' + K('F3') + ' is UNDO.', 'quantise quantize grid timing'],
+ ['k5', 'What is NOTE REPEAT?', 'Hold ' + K('K5') + ' and press a pad: it repeats on the grid set in SETUP · REPEAT.', 'note repeat hihat roll'],
+ ['k5', 'How do I change the SEQ?', 'On TRACKS, ' + K('DATA') + ' all the way up to the SEQ field, press, turn, press again. While playing it changes on the next bar. Quicker: ' + K('F5') + ' SEQS, then pads 1–16.', 'seq pattern change'],
+ ['k5', 'How do I mute a track?', 'While playing: press pad n on TRACKS. In the plugin: click the tile (selects it), click it again (switches it). On MIX: select the track, ' + K('F1') + ' STOP. Solo: ' + K('F2') + '.', 'mute solo track'],
+ ['k5', 'How do I turn a track into a synth?', 'Track page (ENTER on the track), ' + K('F5') + ' TYPE until SYNTH. Then K5 until SYNTH for the sound.', 'synth obervave type'],
+ ['k5', 'How do I send notes to an external device?', 'Track type <b>MIDI OUT</b> (' + K('F5') + ' TYPE). Set the channel on MIX with encoder 1. Pads go out as note 36 + pad.', 'midi out external channel'],
+ ['k5', 'How do I record filter sweeps?', 'Beat playing, ' + K('REC') + ' on, turn encoders 2–4 on the track page. To edit: K5 until AUTO.', 'automation auto knob record'],
+ ['k3', 'Why can\'t I hear the chorus?', 'MOD and PHASER only get what tracks send: ' + K('K5') + ' until SENDS, raise the track\'s MOD or PHASER send.', 'chorus flanger phaser mod send quiet'],
+ ['k1', 'How do I turn the beat into a new sample?', K('SHIFT') + ' + ' + K('REC') + ' = RESAMPLE: one pass of the beat onto the next free pad.', 'resample bounce'],
+ ['k6', 'How do I save?', 'Kit, effects, patterns and song save themselves. New samples: ' + K('F5') + ' SAVE on SAMPLE. A whole project as a file: ' + K('K6') + ' → PROJECT → ' + K('F4') + '.', 'save file zvp'],
+ ['k6', 'How do I export the song as WAV?', K('K6 SONG', 'k6') + ', press ' + K('F5') + ' EXPORT twice.', 'export wav bounce song'],
+ ['k4', 'How do I put a single chop on another pad?', K('K1') + ' → PAD → COPY TO ANOTHER PAD, then tap the target pad.', 'copy chop slice pad'],
+ ['k5', 'How do I save a synth sound?', 'On the SYNTH page: ' + K('F4') + ' SAVE SND, pick a place 71–99 with ' + K('DATA') + ', name it with knobs 2 and 3, ' + K('F4') + ' again. It shows under PROGRAM in every project.', 'synth sound save preset patch program user'],
+ ['k5', 'How do I select a track without stopping it?', K('SHIFT') + ' + pad on TRACKS, or ' + K('DATA') + '. In the plugin: click the tile once.', 'select track shift'],
+ ['k5', 'How do I set swing?', 'SETUP encoder 2, or ' + K('F6') + ' GROOVE for presets: STRAIGHT 50 to TRIPLET 67.', 'swing groove shuffle']
+];
+function drawFaq() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const hits = FAQ.filter(([, t, a, kw]) => !q || (t + ' ' + a.replace(/<[^>]+>/g, '') + ' ' + kw).toLowerCase().includes(q));
+  document.getElementById('faq').innerHTML = hits.length ? hits.map(([c, t, a]) => `<details><summary><i style="background:var(--${c})"></i><span>${t}</span></summary><div class="ans">${a}</div></details>`).join('') : `<p class="none">Nothing found. Try another word, such as track, pad, tempo or effect.</p>`;
+}
+document.getElementById('q').addEventListener('input', drawFaq);
+
+/* ---- self test ---- */
+const QZ = [
+ ['You are on SEQ · TRACKS and press REC. What happens?', ['The selected pad records a sound', 'REC records the beat into the selected track', 'Nothing'], 1, 'REC records a sound only on SAMPLE. Everywhere else it records the beat.'],
+ ['How do you get from SEQ · TRACKS to SEQ · MIX?', ['Press K5 again (until MIX)', 'SHIFT + DATA', 'MENU'], 0, 'The same K key again = the next page. On the MPK: TAP TEMPO.'],
+ ['What does pad 3 do on TRACKS while the beat plays?', ['Plays pad 3', 'Switches track T3 on or off', 'Changes to SEQ 3'], 1, 'While playing, the pads on TRACKS switch the 16 tracks.'],
+ ['Your sample should play a melody on the keys. What do you set?', ['KEYS MEL with F6 on SAMPLE', 'Track type SYNTH', 'MUTE GRP'], 0, 'KEYS MEL plays the selected pad chromatically, C4 = as sampled.'],
+ ['The chorus on FX · MOD is turned up but silent. Why?', ['It is broken', 'No track sends to it on SEQ · SENDS', 'MASTER is too low'], 1, 'MOD and PHASER only get what tracks send them on SENDS.'],
+ ['Fastest way to slice a sample onto the pads?', ['K4 twice', 'SHIFT + REC', 'STOP + pad'], 0, 'K4 opens CHOP, K4 again lays the slices on the next free bank.'],
+ ['What is SHIFT + REC?', ['Clear a pad', 'RESAMPLE: the beat onto the next free pad', 'Metronome on'], 1, 'One pass of the beat lands as a new sample on a free pad.'],
+ ['On which page does PLAY play the whole song?', ['SEQ · SETUP', 'SONG', 'Everywhere'], 1, 'Only on SONG does PLAY play the song; elsewhere the current SEQ.']
+];
+let qi = 0, score = 0, answered = false;
+function drawQuiz() {
+  const z = document.getElementById('quiz');
+  if (qi >= QZ.length) {
+    const best = Math.max(LS.get('best', 0), score); LS.set('best', best);
+    z.innerHTML = `<div class="qtop"><h3 style="font-size:20px">${score} of ${QZ.length} right</h3><span class="score">best so far: ${best}/${QZ.length}</span></div><p class="qfb">${score === QZ.length ? 'All right. Go build a beat.' : 'Look at the learning paths for the ones you missed and try again.'}</p><div><button class="btn primary" id="qre">Again</button></div>`;
+    z.querySelector('#qre').onclick = () => { qi = 0; score = 0; answered = false; drawQuiz() };
+    return;
+  }
+  const [q, opts] = QZ[qi];
+  z.innerHTML = `<div class="qtop"><span class="eyebrow">Question ${qi + 1} of ${QZ.length}</span><span class="score">${score} right</span></div><div class="bar"><i style="width:${qi / QZ.length * 100}%"></i></div><h3 style="font-size:19px">${q}</h3><div class="qopts">${opts.map((o, j) => `<button class="qopt" data-j="${j}">${o}</button>`).join('')}</div><p class="qfb" id="qfb"></p><div><button class="btn primary" id="qnx" hidden>Next</button></div>`;
+  answered = false;
+  z.querySelectorAll('.qopt').forEach(b => b.onclick = () => {
+    if (answered) return; answered = true;
+    const j = +b.dataset.j, r = QZ[qi][2];
+    z.querySelectorAll('.qopt')[r].classList.add('right');
+    if (j === r) score++; else b.classList.add('wrong');
+    z.querySelector('#qfb').textContent = (j === r ? 'Right. ' : 'Not quite. ') + QZ[qi][3];
+    const nx = z.querySelector('#qnx'); nx.hidden = false; nx.focus();
+    nx.onclick = () => { qi++; drawQuiz() };
+  });
+}
+
+drawAreas(); drawPaths(); drawFaq(); drawQuiz();
+</script>
+</body>
+</html>
