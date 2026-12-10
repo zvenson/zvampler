@@ -6,20 +6,38 @@ A sampler firmware for [VIBE FM](https://thefirmwarehub.com/platform/). It also 
 device's own buttons, pads and display.
 
 The workflow borrows from two things I like: JJOS on the MPC 1000 (pads first, a track view, mutes, 16 levels) and
-Ableton Live (tracks you switch on and off while everything keeps running). It is a small hobby sampler, not a
-replacement for either. Things are missing and some are rough.
+Ableton Live (tracks you switch on and off while everything keeps running). A synth engine is built in, so a beat can
+have a bass line or chords without another instrument. It is a small hobby project, not a replacement for either.
+Things are missing and some are rough.
 
 ## What it does
+
+**Sampling**
 
 - Record from the input onto a pad, or load WAV and MP3 files
 - 4 banks of 16 pads
 - CHOP: cut a sample into slices by transients, in equal parts or by hand
-- A sequencer with 16 tracks: note repeat, swing, count-in, knob automation
-- A track page: switch tracks on and off, solo, mute groups, effects per track
-- A song mode
-- Effects: pad FX, delay, reverb, glue, tape, and performance FX
 - Resample the running pattern onto a pad, export WAV
-- A built-in synth (OberVave's engine) for tracks that want notes instead of samples
+
+**A synth is built in**
+
+- OberVave's virtual analog engine comes with it: oscillators, filters, envelopes, LFO, an arpeggiator and 70 factory
+  programs
+- Up to four synth tracks at once, eight voices each
+- A SYNTH page on the track to pick a program and shape the sound
+
+**Sequencing**
+
+- 16 tracks, each one of four types: a pad sequence, a single sample, the built-in synth, or MIDI out to another
+  instrument
+- Note repeat, swing, count-in, knob automation
+- A track page: switch tracks on and off, solo, mute groups
+- A song mode
+
+**Effects**
+
+- Per pad and per track, plus delay, reverb, glue and tape on the mix
+- Performance FX to play by hand
 
 ## Where it runs
 
