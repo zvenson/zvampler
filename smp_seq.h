@@ -88,7 +88,8 @@ static int pat_len(int p)                        /* a pass: the longest track wi
     return (b ? b : 1) * 4 * PPQ;
 }
 static int pat_bars(int p) { return pat_len(p) / (4 * PPQ); }
-static double tpf(void) { return (double)bpm * PPQ / 60.0 / (double)SR; }   /* ticks per frame */
+static double host_rate = 1.0;                   /* (2.4) following a clock or a DAW: our pace against theirs, a little faster or slower (host_sync) */
+static double tpf(void) { return (double)bpm * PPQ / 60.0 / (double)SR * host_rate; }   /* ticks per frame */
 /* swing: inside each eighth (PPQ / 2 ticks) the first half is stretched, the second squeezed – the off sixteenths come later */
 static double swung(double t)
 {
@@ -256,14 +257,21 @@ static int host_place, cnt_on; static double host_exp = -1;
 static void host_sync(int n)
 {
     const vibe_transport_info *T = vibe_transport();
-    if (!T || !T->has || !T->playing || !playing || cnt_on) { host_exp = -1; host_place = 0; return; }
-    double h = T->beat * PPQ;
-    if (!song_on && (host_place || (host_exp >= 0 && (h - host_exp > PPQ / 16 || host_exp - h > PPQ / 16)))) {
+    if (!T || !T->has || !T->playing || !playing || cnt_on) { host_exp = -1; host_place = 0; host_rate = 1.0; return; }
+    double h = T->beat * PPQ, e = host_exp >= 0 ? h - host_exp : 0;   /* e: how far the master is ahead of where we are */
+    int jump = e > PPQ / 16 || e < -PPQ / 16;
+    if (!song_on && (host_place || jump)) {
         double L = pat_len(pat), c = h - (double)(long long)(h / L) * L; if (c < 0) c += L;
         pat_next = -1; seq_place(c);
     }
+    if (host_exp < 0 || host_place || jump) { host_exp = h; e = 0; }
     host_place = 0;
-    host_exp = h + n * tpf();
+    /* (2.4, 11.12.2026) the drift: two devices never count the same seconds (their sound cards' clocks; the tempo of a MIDI clock
+       comes in tenths) – a VIBE and a VIBE Micro were a 64th apart after eight bars. Our pace follows the master's position:
+       up to 3 % faster or slower, gone within a third of a second; a jump (above) is still a jump. host_exp is where we are, in
+       the master's beats. */
+    double r = e / (PPQ * 0.5); host_rate = 1.0 + (r > 0.03 ? 0.03 : r < -0.03 ? -0.03 : r);
+    host_exp += n * tpf();
 }
 /* the count-in: recording from a stop waits one bar of metronome (METRO REC / ON; OFF = at once). Hits in its last
  * eighth belong to the first beat – they are recorded there once it runs. */

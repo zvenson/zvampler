@@ -54,6 +54,15 @@ Things are missing and some are rough.
 - CHOP: drag a cut; zoomed in, push the view
 - Drag up or down in a column: that column's knob, as before
 - Encoder A steps through the pads. Encoder B turns the knob whose column you tapped (marked "B"), knob 1 at first
+- 2.4: a tap just beside a key still takes it, a finger that slips a little is still a tap, and what the tap took
+  lights up for a moment
+
+**SEQ: what a track is doing (2.4)**
+
+- The whole tile flashes green: it starts on the next bar. It flashes red: it stops on the next bar
+- A green frame and foot: it runs. Dark with "OFF": it is switched off
+- Without a touch display, encoder B takes the knob you turned last
+- Following a MIDI clock, the sequencer keeps to the master's position instead of drifting away over many bars
 
 On the MPC Sample it installs with the other VIBE FM firmwares from
 [The Firmware Hub](https://thefirmwarehub.com/mpc-sample/). It runs from the microSD card and leaves Akai's software as

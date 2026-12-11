@@ -508,6 +508,7 @@ static void encoder(int id, float d)
        job of its own it keeps it: SEQ, CHOP (the cut), FX · SENDS / MIX, a dialog. */
     if (!mpc && id == VE_A && !ov && page != PG_SEQ && page != PG_ENV && page != PG_SONG && !(page == PG_FX && fx_sub == 4)) { pad_step(d); return; }   /* (… and A the pads, wherever it had nothing to do) */
     if (!mpc && id == VE_B && !ov && page != PG_SEQ && page != PG_CHOP && !(page == PG_FX && (fx_sub == FS_SENDS || fx_sub == FS_MIX))) id = VE_1 + knob_sel;
+    else if (!mpc && id >= VE_1 && id <= VE_4) knob_sel = id - VE_1;   /* (11.12.2026: without a touch display – B takes the knob turned last) */
     pad_t *P = &PAD[sel]; int s = P->smp;
     float fine = shift ? 0.1f : 1.0f;
     if (page == PG_SEQ && !ov && trk_in && syn_on) { syn_encoder(id, d); return; }
@@ -1220,6 +1221,24 @@ static void ui_event(const vibe_event *e)
 
 /* ---------------------------------------------------------------- drawing ------------------------------------- */
 static int blink(void) { return (int)(ms_now / 250u) & 1; }
+/* (11.12.2026, Sven: "nur ein gelber Rahmen, das ist noch nicht gut") a track's state on its tile, at a glance: a strip
+ * under its lane – green = its SEQ plays (dim while the beat stands), none = stopped. Waiting for the bar it blinks, strip
+ * and frame: green = about to start, red = about to stop – and its corner says START / STOP. */
+static void trk_state(int x, int y, int w, int h, int muted, int pend)
+{
+    /* (11.12.2026, Sven: "noch nicht deutlich genug") the whole tile says it: about to start = it flashes green,
+       about to stop = it flashes red, running = a green frame and a thick green foot, off = dark */
+    uint32_t dim = vg_mix(CELL, GREEN, 0.4f);
+    if (pend) {
+        uint32_t c = muted ? GREEN : RED;
+        vg_round(x, y, w, h, 5, vg_mix(CELL, c, blink() ? 0.7f : 0.25f));
+        vg_frame(x, y, w, h, 3, c);
+        return;
+    }
+    if (muted) return;
+    if (playing) vg_frame(x + 2, y + 2, w - 4, h - 4, 2, GREEN);
+    vg_rect(x + 2, y + h - 6, w - 4, 4, playing ? GREEN : dim);
+}
 static void fmt_time(float sec, char *b)          /* "0.250 s" / "12.4 s" / "1:05" */
 {
     char t[16]; b[0] = 0;
@@ -1262,6 +1281,10 @@ static int tp_on;                                /* (2.2) the touch panel is up 
 #define NHIT 96
 static struct { int16_t x, y, w, h; uint8_t k; int16_t a; } HIT[NHIT];
 static int nhit, tdown_x = -1, tdown_y;
+/* (11.12.2026, Sven on the VIBE Micro: "man trifft oft das Falsche") what a tap took lights up for a moment (tap_fl), a
+ * tap just beside a key still takes it (TAP_SLOP), and a finger that slips a little while tapping is a tap, not a knob */
+static struct { int16_t x, y, w, h; uint32_t t; } tap_fl;
+#define TAP_SLOP 10
 static void hit_at(int x, int y, int w, int h, int k, int a)
 {
     if (nhit >= NHIT) return;
@@ -1326,9 +1349,13 @@ static void touch(const vibe_event *e)            /* (2.1) the control flow: wha
     if (e->id == VIBE_TOUCH_MOVE) {
         int dx = x - tdown_x, dy = y - tdown_y;
         if (!moved) {
-            if (dx > -9 && dx < 9 && dy > -9 && dy < 9) return;
+            int ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+            if (ax < 9 && ay < 9) return;
+            if (cand && ax >= ay) grab = cand;   /* (a marker, the wave: sideways) */
+            else if (ay >= 16 && ay > ax && tdown_y >= 40 && tdown_x >= 10 && tdown_x < 470) { grab = DG_KNOB; ly = y; }   /* (the column's knob: clearly up or down – from here, no jump) */
+            else if (ax < 24 && ay < 24) return;   /* (the finger slipped a little: still a tap) */
+            else grab = DG_NONE;
             moved = 1;
-            grab = cand && (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy) ? cand : tdown_y >= 40 && tdown_x >= 10 && tdown_x < 470 ? DG_KNOB : DG_NONE;
             if (grab == DG_START || grab == DG_END || grab == DG_VIEW) { vw_a = a0; vw_sel = sel; vw_zoom = zoom_lv; vw_fix = 1; }   /* (the wave stays put under the finger) */
             if (grab == DG_CUT) { cv_a = a0; cv_cur = cand_a; cv_zoom = chop_zoom; cv_fix = 1; q_cmd(CMD_HIT, HK_CUT, (float)cand_a); }
             if (grab == DG_CVIEW) { cv_a = a0; cv_cur = cand_a; cv_zoom = chop_zoom; cv_fix = 1; }
@@ -1349,9 +1376,16 @@ static void touch(const vibe_event *e)            /* (2.1) the control flow: wha
     if (e->id != VIBE_TOUCH_UP) return;
     x = tdown_x; y = tdown_y; tdown_x = -1;
     if (moved) return;                           /* (a drag is no click) */
-    for (int i = nhit - 1; i >= 0; i--) {        /* (the last drawn lies on top) */
-        if (x < HIT[i].x || x >= HIT[i].x + HIT[i].w || y < HIT[i].y || y >= HIT[i].y + HIT[i].h) continue;
+    int hit = -1, hd = TAP_SLOP + 1;
+    for (int i = nhit - 1; i >= 0; i--) {        /* (the last drawn lies on top; beside every key: the nearest within TAP_SLOP) */
+        int ddx = x < HIT[i].x ? HIT[i].x - x : x >= HIT[i].x + HIT[i].w ? x - (HIT[i].x + HIT[i].w - 1) : 0;
+        int ddy = y < HIT[i].y ? HIT[i].y - y : y >= HIT[i].y + HIT[i].h ? y - (HIT[i].y + HIT[i].h - 1) : 0, d = ddx > ddy ? ddx : ddy;
+        if (d < hd) { hd = d; hit = i; }
+    }
+    for (int i = hit; i >= 0; i = -1) {
+        tap_fl.x = HIT[i].x; tap_fl.y = HIT[i].y; tap_fl.w = HIT[i].w; tap_fl.h = HIT[i].h; tap_fl.t = ms_now;
         if (HIT[i].k == HK_TP) { tp_on = HIT[i].a ? !tp_on : 0; return; }   /* (2.2: the panel is the picture's, nothing to do for the audio flow) */
+        if (HIT[i].k == HK_TP || HIT[i].k == HK_AREA) tap_fl.t = 0;   /* (the picture changes: that is the answer) */
         if (HIT[i].k == HK_AREA || HIT[i].k == HK_VIEW) tp_on = 0;   /* (an area or a page chosen: there it is) */
         q_cmd(CMD_HIT, HIT[i].k, (float)HIT[i].a);   /* the audio flow does it (hit_do) */
         return;
@@ -1924,11 +1958,12 @@ static void draw_seq(void)
             vg_round(x, y, w, h, 5, muted ? CELL : hot ? vg_mix(CELL, pc, 0.5f) : vg_mix(CELL, pc, 0.22f));
             vg_frame(x, y, w, h, 1, muted ? CELL2 : pc);
             if (i == trk_sel) vg_frame(x, y, w, h, 2, seq_field ? vg_mix(CELL, FG, 0.4f) : FG);
-            if (pend && blink()) vg_frame(x, y, w, h, 2, AMBER);
+            trk_state(x, y, w, h, muted || !has, pend);   /* (an empty one plays nothing: no strip) */
             scopy(t, "T", sizeof t); scat(t, vg_itoa(i + 1, t + 8), sizeof t);
             vg_text(t, x + 6, y + 4, VG_SMALL, muted ? MUTED : pc, VG_LEFT);
             char n[16]; scopy(n, has ? PAD[sl].name : "-", 7); vg_text(n, x + 30, y + 4, VG_SMALL, muted ? MUTED : FG, VG_LEFT);
-            if (muted) vg_text("M", x + w - 6, y + 3, VG_BOLD, RED, VG_RIGHT);
+            if (pend) vg_text(muted ? "START" : "STOP", x + w - 6, y + 4, VG_SMALL, FG, VG_RIGHT);
+            else if (muted) vg_text("OFF", x + w - 6, y + 4, VG_SMALL, vg_mix(CELL, RED, 0.75f), VG_RIGHT);
             else if (PAD[sl].choke) { scopy(t, "G", sizeof t); scat(t, vg_itoa(PAD[sl].choke, t + 8), sizeof t); vg_text(t, x + w - 6, y + 4, VG_SMALL, AMBER, VG_RIGHT); }
             else vg_text("SMP", x + w - 6, y + 4, VG_SMALL, DIM, VG_RIGHT);
             vg_tri((float)x + 7, (float)y + 22, (float)x + 17, (float)y + 30, (float)x + 7, (float)y + 38, muted ? MUTED : pc);
@@ -1941,14 +1976,15 @@ static void draw_seq(void)
         if (m >= 0) for (int j = 0; j < Pt->n && !hot; j++) if (Pt->ev[j].trk == i && pad_hot[Pt->ev[j].slot]) hot = 1;
         vg_round(x, y, w, h, 5, hot && !muted ? vg_mix(CELL, tc, 0.4f) : m >= 0 ? vg_mix(CELL, tc, muted ? 0.04f : 0.14f) : CELL);
         if (i == trk_sel) vg_frame(x, y, w, h, 2, recording && blink() ? RED : seq_field ? vg_mix(CELL, FG, 0.4f) : FG);
-        if (pend && blink()) vg_frame(x, y, w, h, 2, AMBER);   /* (BAR: waits for the bar) */
+        trk_state(x, y, w, h, muted || (m < 0 && !trk_synth(i) && ttype[i] != TT_MIDI), pend);   /* (plays · stopped · BAR: waits for the bar to start / to stop) */
         scopy(t, "T", sizeof t); scat(t, vg_itoa(i + 1, t + 8), sizeof t);
         vg_text(t, x + 6, y + 4, VG_SMALL, muted ? MUTED : m >= 0 ? tc : DIM, VG_LEFT);
         char n[24] = "";
         if (trk_synth(i)) prog_name(TOB[i].prog, n, 8);   /* (a SYNTH track: its program) */
         else if (m >= 0) { scopy(n, PAD[m].smp >= 0 ? PAD[m].name : "?", kinds > 1 ? 6 : ttype[i] == TT_MIDI ? 7 : 9); if (kinds > 1) { scat(n, " +", sizeof n); scat(n, vg_itoa(kinds - 1, t), sizeof n); } }
         vg_text(n, x + 30, y + 4, VG_SMALL, muted ? MUTED : FG, VG_LEFT);
-        if (muted) vg_text("STOP", x + w - 6, y + 4, VG_SMALL, RED, VG_RIGHT);   /* (its SEQ stopped – by hand it plays) */
+        if (pend) vg_text(muted ? "START" : "STOP", x + w - 6, y + 4, VG_SMALL, FG, VG_RIGHT);
+        else if (muted) vg_text("OFF", x + w - 6, y + 4, VG_SMALL, vg_mix(CELL, RED, 0.75f), VG_RIGHT);   /* (its SEQ stopped – by hand it plays) */
         else if (ttype[i] == TT_MIDI && TOB[i].dest) vg_text("SYN", x + w - 6, y + 4, VG_SMALL, AMBER, VG_RIGHT);   /* a SYNTH track (OberVave) */
         else if (ttype[i] == TT_MIDI) { scopy(t, "MIDI ", sizeof t); scat(t, vg_itoa(tslot[i] + 1, t + 12), sizeof t); vg_text(t, x + w - 6, y + 4, VG_SMALL, AMBER, VG_RIGHT); }   /* a MIDI track: its channel */
         else { scopy(t, vg_itoa(PAT[pat].bars[i], t + 8), sizeof t); vg_text(t, x + w - 6, y + 4, VG_SMALL, DIM, VG_RIGHT); }   /* its length in bars */
@@ -2412,6 +2448,7 @@ static void ui_draw(void)
         char m[48] = "COPY ", t[8]; pad_name(copy_from, t); scat(m, t, sizeof m); scat(m, " – HIT THE PAD IT GOES TO", sizeof m);
         int w = vg_text_width(m, VG_SMALL) + 20; vg_round(240 - w / 2, 252, w, 24, 5, GREEN); vg_text(m, 240, 257, VG_SMALL, 0x111214, VG_CENTER);
     }
+    if (tap_fl.t && ms_now - tap_fl.t < 200u && tap_fl.w > 0) vg_frame(tap_fl.x, tap_fl.y, tap_fl.w, tap_fl.h, 2, 0xFFFFFF);   /* (what the tap took) */
     toast_draw();
     vf_end(PG_RGB[page]);
     lights();
