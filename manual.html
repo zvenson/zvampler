@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZVAMPLER Manual</title>
+<meta name="description" content="The manual for ZVAMPLER, a sampler, sequencer and synth firmware for VIBE FM, VIBE Micro and the Akai MPC Sample.">
+<style>
+/* The device's screen is the motif: dark, the six areas in their own colours. No outside fonts or scripts. */
+:root {
+  color-scheme: dark;
+  --bg: #121018; --panel: #1b1824; --panel2: #24202f; --line: #343044;
+  --fg: #ece8f4; --dim: #a9a4ba; --faint: #77728a;
+  --k1: #FFB020; --k2: #6EE7A8; --k3: #3FA9F5; --k4: #FF5A8A; --k5: #B38CFF; --k6: #FF6A1A;
+  --f-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box }
+html { scroll-behavior: smooth; scroll-padding-top: 16px }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--f-body); }
+a { color: var(--k3) }
+.page { max-width: 1180px; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-right, 0px)) 80px max(16px, env(safe-area-inset-left, 0px)); display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px; }
+nav.toc { position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow: auto; font-size: 14px; }
+nav.toc b { display: block; font: 700 11px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); margin: 0 0 10px }
+nav.toc a { display: block; color: var(--dim); text-decoration: none; padding: 5px 10px; border-left: 3px solid var(--line); }
+nav.toc a:hover { color: var(--fg); border-left-color: var(--fg) }
+nav.toc a.s1 { border-left-color: var(--k1) } nav.toc a.s2 { border-left-color: var(--k2) } nav.toc a.s3 { border-left-color: var(--k3) }
+nav.toc a.s4 { border-left-color: var(--k4) } nav.toc a.s5 { border-left-color: var(--k5) } nav.toc a.s6 { border-left-color: var(--k6) }
+main { display: grid; gap: 56px; min-width: 0 }
+main > *, section > * { min-width: 0 }
+body { overflow-wrap: break-word }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance }
+h1 { font-size: clamp(32px, 6vw, 48px); letter-spacing: .02em }
+h2 { font-size: 26px; padding-top: 6px }
+h3 { font-size: 18px; margin-top: 10px }
+p, ul, ol { margin: 0 }
+ul, ol { padding-left: 22px; display: grid; gap: 6px }
+section { display: grid; gap: 16px }
+section > p, section > ul, section > ol { max-width: 72ch }
+.lead { color: var(--dim); font-size: 18px; max-width: 62ch }
+.eyebrow { font: 700 11px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint) }
+.bar { display: flex; gap: 6px } .bar i { width: 26px; height: 8px; border-radius: 2px; display: block }
+.links { display: flex; flex-wrap: wrap; gap: 10px }
+.links a { text-decoration: none; color: var(--fg); background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; font-weight: 600; font-size: 14px }
+.links a:hover { border-color: var(--fg) }
+.k { display: inline-block; font: 700 12px/1 var(--f-mono); padding: 4px 7px 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); color: var(--fg); white-space: nowrap }
+.k.c { color: #141018; border-color: transparent }
+.c1 { background: var(--k1) } .c2 { background: var(--k2) } .c3 { background: var(--k3) } .c4 { background: var(--k4) } .c5 { background: var(--k5) } .c6 { background: var(--k6) }
+h2 .k { font-size: 14px; padding: 6px 10px 5px; vertical-align: 4px; margin-right: 8px }
+.note { border-left: 3px solid var(--k1); background: var(--panel); padding: 12px 16px; border-radius: 0 8px 8px 0; max-width: 72ch; color: var(--dim) }
+.note b { color: var(--fg) }
+figure { margin: 0; display: grid; gap: 8px; justify-items: start }
+figure img { display: block; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line) }
+figcaption { color: var(--faint); font-size: 13px; max-width: 60ch }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px }
+.tw { overflow-x: auto; max-width: 100% }
+table { border-collapse: collapse; width: 100%; font-size: 15px }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line) }
+th { font: 700 11px/1.3 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint) }
+td:first-child { white-space: nowrap }
+td.w { white-space: normal }
+.steps { counter-reset: s; list-style: none; padding: 0; gap: 10px }
+.steps li { counter-increment: s; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px 12px 52px; position: relative }
+.steps li::before { content: counter(s); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--k1); color: #141018; font: 700 14px/26px var(--f-mono); text-align: center }
+footer { color: var(--faint); font-size: 13px; border-top: 1px solid var(--line); padding-top: 18px; max-width: 80ch }
+@media (max-width: 860px) {
+  .page { grid-template-columns: 1fr; gap: 28px }
+  nav.toc { position: static; max-height: none; display: flex; flex-wrap: wrap; gap: 6px }
+  nav.toc b { width: 100% } nav.toc a { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px }
+}
+@media print { body { background: #fff; color: #000 } nav.toc { display: none } .page { display: block } section { break-inside: avoid-page; margin-bottom: 24px } }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <b>Manual</b>
+  <a href="#start">First five minutes</a>
+  <a href="#screen">The screen</a>
+  <a href="#controls">Controls on each device</a>
+  <a href="#banks">Pads and banks</a>
+  <a href="#sample" class="s1">SAMPLE</a>
+  <a href="#sound" class="s2">SOUND</a>
+  <a href="#fx" class="s3">FX</a>
+  <a href="#chop" class="s4">CHOP</a>
+  <a href="#seq" class="s5">SEQ: tracks</a>
+  <a href="#types" class="s5">Track types</a>
+  <a href="#synth" class="s5">The synth</a>
+  <a href="#mix" class="s5">MIX, SENDS, AUTO</a>
+  <a href="#song" class="s6">SONG, PROJECT, SETUP</a>
+  <a href="#ab">Encoders A and B</a>
+  <a href="#files">Saving and files</a>
+  <a href="#midi">MIDI and sync</a>
+  <a href="#limits">What is missing</a>
+</nav>
+<main>
+
+<header style="display:grid;gap:16px">
+  <div class="bar"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><i class="c5"></i><i class="c6"></i></div>
+  <p class="eyebrow">Manual · written for version 2.7</p>
+  <h1>ZVAMPLER</h1>
+  <p class="lead">A sampler with a sequencer and a built-in synth. It runs on VIBE FM, on VIBE Micro and on the Akai MPC Sample. This manual explains every page and every control.</p>
+  <div class="links">
+    <a href="../cheatsheet/">Cheat sheet (one page)</a>
+    <a href="https://thefirmwarehub.com/mpc-sample/zvampler/">ZVAMPLER on The Firmware Hub</a>
+    <a href="https://github.com/zvenson/zvampler">Source on GitHub</a>
+  </div>
+  <p class="note">Things marked <b>(2.7)</b> are new in version 2.7. If your device shows an older version in the firmware library, those are not there yet.</p>
+</header>
+
+<section id="start">
+  <h2>First five minutes</h2>
+  <p>On its first start ZVAMPLER loads a demo kit onto bank A and a demo beat. Nothing needs to be set up.</p>
+  <ol class="steps">
+    <li><b>Hear the beat.</b> Press <span class="k">PLAY</span>. Press it again to stop.</li>
+    <li><b>Play the pads.</b> The 16 pads play the 16 sounds of bank A. The header shows which pad you hit last.</li>
+    <li><b>Switch tracks while it runs.</b> Go to <span class="k c c5">SEQ</span>. While the beat plays, pad 1 to 16 switches track 1 to 16 off and on. The change happens on the next bar.</li>
+    <li><b>Record a sound.</b> Go to <span class="k c c1">SAMPLE</span>, hold <span class="k">REC</span> and a pad. The pad records the input for as long as you hold both.</li>
+    <li><b>Chop a loop.</b> Select a pad with a loop on it, press <span class="k c c4">CHOP</span>, then <span class="k c c4">CHOP</span> again. The slices land on the next free bank.</li>
+    <li><b>Record into the beat.</b> Hold <span class="k">REC</span> and press <span class="k">PLAY</span>, then play the pads. They are recorded into the selected track.</li>
+  </ol>
+  <p>If you get lost: <span class="k">HOME</span> shows what every control does on the page you are on.</p>
+</section>
+
+<section id="screen">
+  <h2>The screen</h2>
+  <figure><img src="manual-img/sample-edit.png" width="480" height="320" alt="The SAMPLE · EDIT page with a waveform, four values and six soft keys">
+  <figcaption>SAMPLE · EDIT. Every page is built the same way.</figcaption></figure>
+  <ul>
+    <li><b>Top line:</b> the area you are in, the four banks <b>A B C D</b> (the one that is on has a white box), a small map of the bank's 16 pads, and the selected pad or the sequence position and tempo.</li>
+    <li><b>Second line:</b> the pages of the area. The bright one is open.</li>
+    <li><b>Four values above the bottom:</b> these are knobs 1 to 4. What a knob does changes with the page, and its name is always written above its value.</li>
+    <li><b>Hint line:</b> one line that says what the main controls do here.</li>
+    <li><b>Bottom row:</b> the six soft keys F1 to F6.</li>
+  </ul>
+  <p>There are six areas, each with its own colour and its own key:</p>
+  <div class="tw"><table>
+    <tr><th>Area</th><th>Pages</th><th>What it is for</th></tr>
+    <tr><td><span class="k c c1">K1 SAMPLE</span></td><td class="w">EDIT · LOAD · RECORD · PAD</td><td class="w">Get a sound onto a pad and trim it.</td></tr>
+    <tr><td><span class="k c c2">K2 SOUND</span></td><td class="w">ENV · FILTER · CRUSH · SEND</td><td class="w">Shape the selected pad's sound.</td></tr>
+    <tr><td><span class="k c c3">K3 FX</span></td><td class="w">PERFORM · DELAY · REVERB · MOD · PHASER · MASTER</td><td class="w">The project's effects, and effects to play by hand.</td></tr>
+    <tr><td><span class="k c c4">K4 CHOP</span></td><td class="w">one page</td><td class="w">Cut a sample into slices.</td></tr>
+    <tr><td><span class="k c c5">K5 SEQ</span></td><td class="w">TRACKS · PADS · TRACK · SYNTH · AUTO · MIX · SENDS</td><td class="w">The 16 tracks of the beat.</td></tr>
+    <tr><td><span class="k c c6">K6 SONG</span></td><td class="w">SONG · PROJECT · SETUP</td><td class="w">Chain sequences, keep projects, tempo and settings.</td></tr>
+  </table></div>
+  <p>Press an area's key again to go to its next page. Each area remembers the page you left it on.</p>
+</section>
+
+<section id="controls">
+  <h2>Controls on each device</h2>
+  <p>The pages are the same everywhere. How you reach them depends on the device.</p>
+
+  <h3>VIBE FM</h3>
+  <div class="tw"><table>
+    <tr><th>Control</th><th>What it does</th></tr>
+    <tr><td><span class="k">K1</span> to <span class="k">K6</span></td><td class="w">The six areas. The same key again: the next page.</td></tr>
+    <tr><td>Knobs 1 to 4</td><td class="w">The four values on the page.</td></tr>
+    <tr><td><span class="k">DATA</span></td><td class="w">Moves through what the page lists: files, notes, cuts, tracks, synth pages. Pressed, it is <span class="k">ENTER</span>.</td></tr>
+    <tr><td>Encoder A</td><td class="w">Steps through the pads. See <a href="#ab">Encoders A and B</a> for the pages where it does something else.</td></tr>
+    <tr><td>Encoder B</td><td class="w">Turns the knob that carries the small orange "B". That is the knob you turned last.</td></tr>
+    <tr><td><span class="k">F1</span> to <span class="k">F6</span></td><td class="w">The soft keys in the bottom row.</td></tr>
+    <tr><td><span class="k">SHIFT</span></td><td class="w">Hold it, or tap it once: the next pad or key within 1.5 seconds takes it.</td></tr>
+    <tr><td><span class="k">MENU</span></td><td class="w">The next bank. With SHIFT: the bank before.</td></tr>
+    <tr><td><span class="k">HOME</span></td><td class="w">Help for the page you are on.</td></tr>
+    <tr><td><span class="k">RETURN</span></td><td class="w">Back, or cancel.</td></tr>
+    <tr><td><span class="k">REC</span> <span class="k">PLAY</span> <span class="k">STOP</span></td><td class="w">Transport. STOP twice: back to the start.</td></tr>
+  </table></div>
+
+  <h3>VIBE Micro and other touch displays</h3>
+  <p>The Micro has a touch display, three encoders (A, B, DATA) and a few buttons. The display takes the place of the keys and knobs.</p>
+  <figure><img src="manual-img/touch-panel.png" width="480" height="320" alt="The touch panel: 16 pads on the left, the six areas, REC PLAY STOP, SHIFT and BANK on the right">
+  <figcaption>The touch panel. Tap the area's name or the pad map in the top line to open it.</figcaption></figure>
+  <div class="tw"><table>
+    <tr><th>Do this</th><th>What happens</th></tr>
+    <tr><td class="w">Tap the top line (area name or pad map)</td><td class="w">The touch panel opens: the 16 pads, the six areas, REC, PLAY, STOP, SHIFT and the bank.</td></tr>
+    <tr><td class="w">Tap a page name in the second line</td><td class="w">That page opens.</td></tr>
+    <tr><td class="w">Tap a letter A B C D in the top line</td><td class="w">That bank.</td></tr>
+    <tr><td class="w">Tap one of the four values</td><td class="w">It gets the "B" mark. Encoder B now turns it.</td></tr>
+    <tr><td class="w">Drag up or down in a value's column</td><td class="w">Turns that knob.</td></tr>
+    <tr><td class="w">SAMPLE and CHOP: drag a START, END or cut line sideways</td><td class="w">Moves it. Zoomed in, a drag on the waveform pushes the view.</td></tr>
+    <tr><td>Encoder A</td><td class="w">Steps through the pads. Pressed: HOME (help). Held for a second, or SHIFT + pressed: the firmware library.</td></tr>
+    <tr><td>Encoder B</td><td class="w">Turns the marked value. Pressed: RETURN.</td></tr>
+    <tr><td>DATA</td><td class="w">As on VIBE FM. Pressed: ENTER. SHIFT + DATA turned: the device's volume.</td></tr>
+    <tr><td>PLAY</td><td class="w">Play and stop. SHIFT + PLAY: REC.</td></tr>
+  </table></div>
+  <p>A tap that lands just beside a key still counts, and what the tap took lights up for a moment.</p>
+
+  <h3>Akai MPC Sample</h3>
+  <p>On the MPC Sample, ZVAMPLER uses the MPC's own buttons, pads, knobs and its 320 × 240 display. The buttons do what is printed on them.</p>
+  <div class="shots">
+    <figure><img src="manual-img/mpc-sample.png" width="320" height="240" alt="ZVAMPLER's SAMPLE page on the MPC Sample's display"><figcaption>SAMPLE on the MPC's display. The two rows at the top are the soft keys: B1 to B3, and with SHIFT the second row.</figcaption></figure>
+    <figure><img src="manual-img/mpc-tracks.png" width="320" height="240" alt="ZVAMPLER's TRACKS page on the MPC Sample's display"><figcaption>SEQ · TRACKS on the MPC's display.</figcaption></figure>
+  </div>
+  <div class="tw"><table>
+    <tr><th>MPC button</th><th>What it does in ZVAMPLER</th></tr>
+    <tr><td class="w">SAMPLE · PAD FX · KNOB FX · CHOP · SEQ · LOOP</td><td class="w">The six areas SAMPLE · SOUND · FX · CHOP · SEQ · SONG. Again: the next page. KNOB FX opens PERFORM first.</td></tr>
+    <tr><td>− / +</td><td class="w">The area's pages. With SHIFT: the octave.</td></tr>
+    <tr><td>B1 to B3</td><td class="w">Soft keys F1 to F3. With SHIFT: F4 to F6.</td></tr>
+    <tr><td>Knobs 1 to 3, fader</td><td class="w">Knobs 1 to 4 of the page. SHIFT + knob 1 or 2: encoders A and B.</td></tr>
+    <tr><td>Big encoder</td><td class="w">DATA. Pressed: ENTER.</td></tr>
+    <tr><td>SAMPLE SELECT</td><td class="w">LOAD.</td></tr>
+    <tr><td>SAMPLE RECORD</td><td class="w">The RECORD page. Again: it records.</td></tr>
+    <tr><td>SEQ RECORD</td><td class="w">Records the beat, wherever you are.</td></tr>
+    <tr><td>MUTE</td><td class="w">SEQ · TRACKS: the pads stop and start the tracks.</td></tr>
+    <tr><td>16 LEVELS</td><td class="w">The pads play the selected sound in 16 semitones.</td></tr>
+    <tr><td>PAD BANK</td><td class="w">Bank A to D. With SHIFT: back.</td></tr>
+    <tr><td>NOTE REPEAT</td><td class="w">Note repeat while held. With SHIFT: it stays on.</td></tr>
+    <tr><td>TAP TEMPO</td><td class="w">The tempo. Held + the big encoder: BPM.</td></tr>
+    <tr><td>ERASE</td><td class="w">Back. Held on SEQ + pads: their notes go.</td></tr>
+    <tr><td>MAIN VOLUME</td><td class="w">The volume.</td></tr>
+    <tr><td>SHIFT + a pad or button</td><td class="w">What Akai printed there, where ZVAMPLER has it: FULL LEVEL on pad 1, RESAMPLE on 11, SONG on 12, PROJECT on 16. What it does not have says so on the display.</td></tr>
+    <tr><td>SHIFT + STOP</td><td class="w">The firmware library. "Back to MPC" is there.</td></tr>
+  </table></div>
+  <p>ZVAMPLER runs from the microSD card and leaves Akai's software as it is.</p>
+</section>
+
+<section id="banks">
+  <h2>Pads and banks</h2>
+  <p>There are 4 banks of 16 pads: A, B, C and D. The top line shows all four letters, and the one that is on has a white box. Next to them is a small map of the bank: a coloured square is a pad with a sound, and the underlined one is selected.</p>
+  <p>Ways to change the bank:</p>
+  <ul>
+    <li><span class="k">MENU</span> goes to the next bank, SHIFT + MENU to the one before. On the MPC Sample: PAD BANK.</li>
+    <li>SHIFT + encoder A changes the bank on every page <b>(2.7)</b>. Two exceptions: on CHOP, and on a track's page while a note is selected, SHIFT + A is the fine move.</li>
+    <li>Encoder A stops at pad 16. Three more clicks against the end go on into the next bank <b>(2.7)</b>.</li>
+    <li>On a touch display: tap the letter.</li>
+  </ul>
+  <p>When the bank changes, the display says which one it is and how many sounds are in it, for example "BANK B · EMPTY".</p>
+  <p>To select a pad without hearing it: SHIFT + the pad.</p>
+</section>
+
+<section id="sample">
+  <h2><span class="k c c1">K1</span>SAMPLE</h2>
+  <h3>EDIT</h3>
+  <p>The selected pad's waveform. Knobs: START, END, PITCH (semitones) and FINE (cents; with SHIFT in tenths). DATA zooms in around the line you moved last. If the sample is a loop of whole bars, the page shows its bars and tempo; green means it matches the sequence's tempo.</p>
+  <p>Soft keys: LOAD, INPUT, the play mode (1-SHOT · GATE · LOOP), FWD / REV, SAVE, and KEYS PAD / KEYS MEL. KEYS PAD: each key of a keyboard is a pad. KEYS MEL: the keys play the selected pad in tune.</p>
+  <h3>LOAD</h3>
+  <figure><img src="manual-img/sample-load.png" width="480" height="320" alt="The LOAD page: a file list and the soft key FILL BANK"></figure>
+  <p>A file browser for WAV and MP3. DATA moves through the list, ENTER opens a folder or loads the file onto the selected pad.</p>
+  <p><span class="k">F6</span> FILL BANK treats the open folder as a kit: its first 16 sounds go onto the 16 pads of the bank, in the list's order. A leading number in a file name, as in <code>01 Kick.wav</code>, only sets the order and is left out of the pad's name. Pads of the bank that get no sound are emptied, so the key asks once before it does it.</p>
+  <h3>RECORD</h3>
+  <p>Choose the input. Then hold REC and a pad: the pad records while you hold both. REC alone records onto the selected pad; if the pad already has a sound, press REC twice to replace it.</p>
+  <p class="note">REC only samples on the SAMPLE pages. Everywhere else REC records the beat.</p>
+  <h3>PAD</h3>
+  <figure><img src="manual-img/sample-pad.png" width="480" height="320" alt="The PAD page: a list with MODE, DIRECTION, KEYS, LEVEL, SAVE, COPY and EMPTY"></figure>
+  <p>A list for the selected pad. DATA chooses a line, ENTER does it: MODE, DIRECTION, KEYS, LEVEL (FULL = every hit at full level), SAVE THIS PAD, SAVE ALL NEW, COPY TO ANOTHER PAD (then hit the pad it goes to) and EMPTY THIS PAD (ENTER twice).</p>
+  <h3>Other ways to get a sound</h3>
+  <ul>
+    <li>SHIFT + REC resamples one pass of the running beat onto the next free pad.</li>
+    <li>In the VIBE FM plug-in: drop a sample from the DAW or the desktop onto a pad.</li>
+  </ul>
+</section>
+
+<section id="sound">
+  <h2><span class="k c c2">K2</span>SOUND</h2>
+  <p>Everything here belongs to the selected pad.</p>
+  <figure><img src="manual-img/sound-env.png" width="480" height="320" alt="SOUND · ENV: ATTACK, RELEASE, GAIN and MUTE GRP"></figure>
+  <div class="tw"><table>
+    <tr><th>Page</th><th>Knobs</th></tr>
+    <tr><td>ENV</td><td class="w">ATTACK · RELEASE · GAIN · MUTE GRP</td></tr>
+    <tr><td>FILTER</td><td class="w">Filter · resonance · drive</td></tr>
+    <tr><td>CRUSH</td><td class="w">QUALITY (HI, 12 BIT down to 8 BIT, like the old machines) · CRUSH (fewer bits, stepless)</td></tr>
+    <tr><td>SEND</td><td class="w">How much of the pad goes to the delay and to the reverb</td></tr>
+  </table></div>
+  <h3>Mute groups</h3>
+  <p>Pads in the same mute group cut each other off. The usual use is a closed and an open hi-hat. On ENV, turn knob 4 MUTE GRP to the same group for both pads. SEQ · PADS shows a pad's group as G1, G2 and so on.</p>
+</section>
+
+<section id="fx">
+  <h2><span class="k c c3">K3</span>FX</h2>
+  <h3>PERFORM</h3>
+  <figure><img src="manual-img/fx-perform.png" width="480" height="320" alt="FX · PERFORM: eight effect pads and the knobs FILTER, CRUSH, ECHO, GATE"></figure>
+  <p>PERFORM is the first page of FX. It is made for playing by hand while the beat runs.</p>
+  <ul>
+    <li><b>Pads 9 to 16 are effects while you hold them:</b> STUTTER 1/4, 1/8, 1/16 and 1/32, TAPE STOP, REVERSE, FILTER and GATE. Pads 1 to 8 still play their sounds.</li>
+    <li><b>Four knobs work on the whole mix:</b> FILTER (left of the middle is a low-pass, right of it a high-pass), CRUSH, ECHO and GATE. They stay where you leave them. RETURN switches all four off.</li>
+  </ul>
+  <h3>DELAY, REVERB, MOD, PHASER, MASTER</h3>
+  <div class="tw"><table>
+    <tr><th>Page</th><th>Knobs</th><th>Gets its signal from</th></tr>
+    <tr><td>DELAY</td><td class="w">TIME (in tempo) · FEEDBACK</td><td class="w">Pads: SOUND · SEND. Tracks: SEQ · SENDS.</td></tr>
+    <tr><td>REVERB</td><td class="w">SIZE · DAMP</td><td class="w">The same.</td></tr>
+    <tr><td>MOD</td><td class="w">TYPE (chorus or flanger) · RATE · DEPTH · FEEDBACK</td><td class="w">Tracks only: SEQ · SENDS.</td></tr>
+    <tr><td>PHASER</td><td class="w">RATE · DEPTH · FEEDBACK · STAGES (4, 6, 8)</td><td class="w">Tracks only: SEQ · SENDS.</td></tr>
+    <tr><td>MASTER</td><td class="w">GLUE (compressor) · TAPE · VOLUME</td><td class="w">The whole mix.</td></tr>
+  </table></div>
+  <p>MOD and PHASER do nothing until a track sends to them.</p>
+</section>
+
+<section id="chop">
+  <h2><span class="k c c4">K4</span>CHOP</h2>
+  <figure><img src="manual-img/chop.png" width="480" height="320" alt="The CHOP page: a waveform with cut lines, MODE, SLICES, SENS and ZOOM"></figure>
+  <p>CHOP cuts the selected pad's sample into slices.</p>
+  <ol>
+    <li>Choose how: knob 1 MODE is HITS (cuts at the transients; SENS sets how many it finds) or EVEN (equal parts; SLICES sets how many).</li>
+    <li>Listen: the pads and, with KEYS PAD, the keys play from their cut. Pad 1 is cut 1.</li>
+    <li>Press <span class="k c c4">CHOP</span> again or ENTER. The slices go onto the next free bank.</li>
+  </ol>
+  <h3>Cuts by hand</h3>
+  <ul>
+    <li>DATA chooses a cut.</li>
+    <li>Encoder A moves it; with SHIFT in fine steps <b>(2.7; before, B moved it)</b>. On a touch display, drag the line. On the MPC Sample it is still B.</li>
+    <li><span class="k">F1</span> ADD CUT puts one where the sample is playing right now. <span class="k">F2</span> DEL CUT removes the chosen one. <span class="k">F3</span> AUTO brings back the cuts it found.</li>
+    <li>Knob 4 ZOOM.</li>
+  </ul>
+  <p>To chop another sample while you are on CHOP: tap SHIFT, then its pad.</p>
+</section>
+
+<section id="seq">
+  <h2><span class="k c c5">K5</span>SEQ: tracks</h2>
+  <p>A sequence (SEQ) has 16 tracks. Each track loops on its own length, 1 to 8 bars. There are 16 sequences in a project.</p>
+  <h3>TRACKS</h3>
+  <figure><img src="manual-img/seq-tracks.png" width="480" height="320" alt="SEQ · TRACKS while playing: running tracks with a green frame, tracks about to stop in red"></figure>
+  <p>The 16 tiles are the 16 tracks. The strip above them is SEQ 1 to 16.</p>
+  <ul>
+    <li><b>While the beat plays, pad n switches track n off and on.</b> In LAUNCH mode BAR (the default) the change waits for the next bar.</li>
+    <li><b>What a tile tells you:</b> a green frame and foot means it runs. The whole tile flashing green means it starts on the next bar. Flashing red with "STOP" means it stops on the next bar. Dark with "OFF" means it is switched off.</li>
+    <li>DATA selects a track. SHIFT + pad selects it without switching it.</li>
+    <li>ENTER, or DATA pressed, opens the selected track's page.</li>
+    <li>Encoder A chooses the sequence. Encoder B sets the selected track's length in bars.</li>
+    <li>Hold <span class="k c c5">K5</span> and a pad: note repeat, in time.</li>
+  </ul>
+  <p>Soft keys: STEP (the pads become the 16 steps of the bar), TRACKS (the pads switch tracks even when stopped), UNDO, CLR TRK, SEQS (pad 1 to 16 chooses SEQ 1 to 16) and ERASE (hold it and a pad: that pad's notes go).</p>
+  <h3>PADS</h3>
+  <figure><img src="manual-img/seq-pads.png" width="480" height="320" alt="SEQ · PADS: the bank's 16 pads with their sounds' names"></figure>
+  <p>The bank's 16 pads with their names, to play while the tracks keep running. Here the pads play their sounds instead of switching tracks.</p>
+  <h3>TRACK</h3>
+  <figure><img src="manual-img/seq-track.png" width="480" height="320" alt="SEQ · TRACK: a track's notes on a timeline, and BARS, VOL, FILTER, TYPE"></figure>
+  <p>The selected track's notes on a timeline, one row per sound.</p>
+  <p><b>With no note selected</b> the knobs are BARS, VOL, FILTER and TYPE. The pads play into the track; REC + PLAY records them.</p>
+  <p><b>To edit notes:</b> DATA selects a note. <span class="k">F1</span> widens the selection: NOTE, then SOUND (all notes of that sound), BAR, ALL. What you do next applies to all selected notes:</p>
+  <ul>
+    <li>Encoder A moves them on the grid; with SHIFT in 64ths.</li>
+    <li>Knobs: LENGTH, VELOCITY, SOUND (onto another pad) and GRID.</li>
+    <li><span class="k">F2</span> QUANT, <span class="k">F3</span> UNDO, <span class="k">F4</span> COPY (right behind; the track grows), <span class="k">F5</span> DONE, <span class="k">F6</span> DELETE.</li>
+    <li>RETURN drops the selection. RETURN again goes back to the 16 tracks.</li>
+  </ul>
+  <p>Other soft keys on this page: STEP (tap a step on or off; hold a step and turn a knob to edit it), SOLO, CLR TRK, TYPE and QUANT ALL.</p>
+  <h3>Recording</h3>
+  <ul>
+    <li>Hold REC and press PLAY, or press SHIFT + PLAY. What you play goes into the selected track.</li>
+    <li>With the metronome on REC or ON, recording from a standstill counts in one bar first.</li>
+    <li>While it plays, REC + PLAY switches recording on and off.</li>
+    <li>QUANT on SETUP sets the grid notes snap to while recording.</li>
+  </ul>
+</section>
+
+<section id="types">
+  <h2><span class="k c c5">K5</span>Track types</h2>
+  <p>Every track has a type. Set it on the track's TRACK page with knob 4 TYPE <b>(2.6)</b>, or with <span class="k">F5</span> TYPE.</p>
+  <div class="tw"><table>
+    <tr><th>Type</th><th>What the track is</th><th>What the pads do on its page</th></tr>
+    <tr><td>SEQUENCE</td><td class="w">Notes of any pads. The usual drum track.</td><td class="w">Each pad plays its own sound.</td></tr>
+    <tr><td>16 LEVELS <b>(2.7)</b></td><td class="w">One sound, played in tune. Good for a bass line or a melody from a single sample.</td><td class="w">The 16 pads play the track's sound in semitones. Pad 1 is the sound as sampled, pad 2 a semitone up, and so on. A keyboard plays it over its whole range.</td></tr>
+    <tr><td>SAMPLE</td><td class="w">One sample that the track plays when you start it, for example a long loop. It records no notes.</td><td class="w">On TRACKS, the track's pad plays it.</td></tr>
+    <tr><td>MIDI OUT</td><td class="w">Plays nothing here. Its notes go out on its MIDI channel, over USB and the MIDI socket.</td><td class="w">Pad n sends note 36 + n. Keys send their own note. The channel is set on MIX.</td></tr>
+    <tr><td>SYNTH</td><td class="w">The built-in synth. Up to four tracks.</td><td class="w">Pads and keys play the synth.</td></tr>
+  </table></div>
+  <p>For 16 LEVELS and SAMPLE, first select the pad whose sound the track should use, then set the type. The track takes the selected pad.</p>
+</section>
+
+<section id="synth">
+  <h2><span class="k c c5">K5</span>The synth</h2>
+  <p>ZVAMPLER contains the sound engine of OberVave, a virtual analog synth: two oscillators, filters, two envelopes, an LFO, an arpeggiator and 70 factory programs. A track of type SYNTH plays it with eight voices. Up to four SYNTH tracks can sound at once.</p>
+  <figure><img src="manual-img/seq-synth.png" width="480" height="320" alt="SEQ · SYNTH: 14 named pages in two rows and four dials"></figure>
+  <ol>
+    <li>On a track's TRACK page, turn knob 4 TYPE to SYNTH.</li>
+    <li>Press <span class="k c c5">K5</span>. The page SYNTH now comes right after TRACK.</li>
+    <li>Play the keys or pads. OCT − / + moves the keys by octaves.</li>
+  </ol>
+  <p>The synth's sound is spread over 14 pages of four knobs each. Their names stand in two rows, and the open one is filled <b>(2.6)</b>. DATA steps through them; on a touch display you can tap one.</p>
+  <div class="tw"><table>
+    <tr><th>Page</th><th>What is on it</th></tr>
+    <tr><td>PLAY</td><td class="w">PROGRAM, CUTOFF, RESO, RELEASE: what you reach for most.</td></tr>
+    <tr><td>OSC 1 · OSC 2 · OSC MOD</td><td class="w">Waveforms, pulse width, levels, noise, tuning, sync and cross modulation.</td></tr>
+    <tr><td>VOICE</td><td class="w">Mode, unison, detune, glide.</td></tr>
+    <tr><td>FILTER · FILTER +</td><td class="w">Cutoff, resonance, envelope amount, filter type, key tracking, drive.</td></tr>
+    <tr><td>FLT ENV · AMP ENV</td><td class="w">Attack, decay, sustain, release for the filter and for the level.</td></tr>
+    <tr><td>LFO · LFO DEST · LFO +</td><td class="w">Shape, rate, delay, and where the LFO goes.</td></tr>
+    <tr><td>ARP</td><td class="w">Mode, division, octaves, gate.</td></tr>
+    <tr><td>OUTPUT</td><td class="w">Vintage, spread, bend range, volume.</td></tr>
+  </table></div>
+  <ul>
+    <li>Encoder A goes to the next SYNTH track <b>(2.7)</b>. Encoder B turns the marked knob.</li>
+    <li>A sound you have changed shows a * after its name. It is saved with the project.</li>
+    <li><span class="k">F4</span> SAVE SND keeps the sound as a user program, place 71 to 99. DATA chooses the place, knobs 2 and 3 write the name, F4 saves, RETURN cancels. User programs are there in every project.</li>
+    <li><span class="k">F6</span> RELOAD, pressed twice, goes back to the program as it was.</li>
+  </ul>
+  <p>The synth's own chorus, delay and reverb are left out. Use the track's sends instead.</p>
+</section>
+
+<section id="mix">
+  <h2><span class="k c c5">K5</span>MIX, SENDS and AUTO</h2>
+  <h3>MIX</h3>
+  <figure><img src="manual-img/seq-mix.png" width="480" height="320" alt="SEQ · MIX: 16 faders with a frame around four of them"></figure>
+  <p>All 16 tracks at a glance: fader, level meter, pan and filter. A frame surrounds four tracks, and the four knobs work on those four.</p>
+  <ul>
+    <li>DATA or a pad moves the frame.</li>
+    <li>The knobs turn one row for the four tracks: VOL, PAN or FILTER. Encoder A chooses the row <b>(2.7; before, B did)</b>. On the MPC Sample it is still B.</li>
+    <li><span class="k">F1</span> STOP stops the selected track. <span class="k">F2</span> SOLO.</li>
+    <li>For a MIDI OUT track, knob 1 sets its channel, 1 to 16.</li>
+  </ul>
+  <h3>SENDS</h3>
+  <figure><img src="manual-img/seq-sends.png" width="480" height="320" alt="SEQ · SENDS: a grid of 16 tracks and four sends"></figure>
+  <p>The selected track's four sends: DELAY, REVERB, MOD and PHASER. DATA, a pad or encoder A selects the track.</p>
+  <h3>AUTO</h3>
+  <figure><img src="manual-img/seq-auto.png" width="480" height="320" alt="SEQ · AUTO: an automation line with one point"></figure>
+  <p>Knob moves can be recorded into a track. Let the beat run with REC on and turn one of the track's knobs: VOL, FILTER, and on SENDS the delay and reverb sends, or PAN. While you turn, it overwrites; when you let go, the old line plays on.</p>
+  <p>AUTO shows and edits what was recorded. Knob 1 chooses which of the five lines you see. DATA selects a point. Knob 2 sets its value, encoder A or knob 3 its time, knob 4 the grid. Soft keys: ADD, DELETE, UNDO, CLEAR (twice), DONE and SMOOTH, which rounds the line and drops points it does not need.</p>
+</section>
+
+<section id="song">
+  <h2><span class="k c c6">K6</span>SONG, PROJECT and SETUP</h2>
+  <h3>SONG</h3>
+  <figure><img src="manual-img/song.png" width="480" height="320" alt="SONG: a list of steps, each with a sequence and how often it plays"></figure>
+  <p>A song is a list of steps. Each step plays one sequence a number of times. Knobs: STEP, SEQ, TIMES; the fourth value shows the song's length. Pad 1 to 16 sets the selected step to SEQ 1 to 16.</p>
+  <p>PLAY on this page plays the song. On every other page PLAY plays the sequence.</p>
+  <p>Soft keys: INSERT, DELETE, RESMPL (the song onto a pad) and EXPORT (the song as a WAV file). Press RESMPL and EXPORT twice.</p>
+  <h3>PROJECT</h3>
+  <figure><img src="manual-img/project.png" width="480" height="320" alt="PROJECT: eight places, the first holds DEMO"></figure>
+  <p>Up to 8 projects are in memory at once. Each has its own 64 pads, 16 sequences, song, mix and tempo. They share the sample memory of 256 MB; the page shows how much is used.</p>
+  <ul>
+    <li>Pad 1 to 8, or DATA + ENTER, plays that project. If the beat runs, it comes in when the sequence ends, without a gap.</li>
+    <li>Knob 2 chooses the place in the name, knob 3 the letter.</li>
+    <li><span class="k">F1</span> NEW · <span class="k">F2</span> COPY HERE · <span class="k">F3</span> CLEAR (twice) · <span class="k">F4</span> SAVE · <span class="k">F5</span> LOAD · <span class="k">F6</span> SAVE SET</li>
+  </ul>
+  <h3>SETUP</h3>
+  <figure><img src="manual-img/setup.png" width="480" height="320" alt="SETUP: two rows of four settings"></figure>
+  <p>Two rows of four. DATA chooses the row the knobs turn.</p>
+  <div class="tw"><table>
+    <tr><th>Setting</th><th>What it is</th></tr>
+    <tr><td>BPM</td><td class="w">Each sequence keeps its own tempo. With SHIFT: tenths.</td></tr>
+    <tr><td>SWING</td><td class="w">50 to 75 %. <span class="k">F6</span> GROOVE steps through presets.</td></tr>
+    <tr><td>QUANT</td><td class="w">The grid for recording.</td></tr>
+    <tr><td>REPEAT</td><td class="w">The rate of note repeat.</td></tr>
+    <tr><td>SEQ</td><td class="w">Which sequence.</td></tr>
+    <tr><td>TRACK BARS</td><td class="w">The selected track's length.</td></tr>
+    <tr><td>METRO</td><td class="w">Metronome: OFF, REC or ON.</td></tr>
+    <tr><td>LAUNCH</td><td class="w">When a track you switch reacts. NOW: at once. BAR: on the next bar, the track goes on in its loop. START: on the next bar, the track begins at its first bar.</td></tr>
+  </table></div>
+  <p>Soft keys: METRO, AT ONCE / AT THE BAR, TYPE, CLR ALL (twice), COPY (the sequence) and GROOVE.</p>
+</section>
+
+<section id="ab">
+  <h2>Encoders A and B</h2>
+  <p>The rule is short. <b>Encoder B turns the knob that carries the "B" mark.</b> The mark sits on the knob you turned last, or on the value you tapped. <b>Encoder A steps through the pads.</b> SHIFT + A changes the bank.</p>
+  <p>On a few pages A has a job of its own:</p>
+  <div class="tw"><table>
+    <tr><th>Page</th><th>Encoder A</th><th>Encoder B</th></tr>
+    <tr><td>Most pages</td><td class="w">The pads</td><td class="w">The marked knob</td></tr>
+    <tr><td>CHOP</td><td class="w">Moves the chosen cut (SHIFT: fine)</td><td class="w">The marked knob</td></tr>
+    <tr><td>SEQ · TRACKS, PADS</td><td class="w">The sequence</td><td class="w">The selected track's bars</td></tr>
+    <tr><td>SEQ · TRACK</td><td class="w">Moves the selected notes (SHIFT: fine)</td><td class="w">The marked knob</td></tr>
+    <tr><td>SEQ · SYNTH</td><td class="w">The next SYNTH track</td><td class="w">The marked knob</td></tr>
+    <tr><td>SEQ · AUTO</td><td class="w">The selected point's time</td><td class="w">The marked knob</td></tr>
+    <tr><td>SEQ · MIX</td><td class="w">The row: VOL, PAN, FILTER</td><td class="w">The marked knob</td></tr>
+    <tr><td>SEQ · SENDS</td><td class="w">The track</td><td class="w">The marked send</td></tr>
+    <tr><td>SOUND (all four pages)</td><td class="w">The pad's pan</td><td class="w">The marked knob</td></tr>
+  </table></div>
+  <p>B on TRACK, SYNTH, AUTO, MIX, SENDS and CHOP is new in 2.7. On the MPC Sample these pages keep their earlier assignment.</p>
+</section>
+
+<section id="files">
+  <h2>Saving and files</h2>
+  <ul>
+    <li><b>Saved by itself:</b> the kit (which sound is on which pad and how it is set), the effects, the sequences and the song.</li>
+    <li><b>New samples need SAVE.</b> A sample you recorded, chopped or resampled is in memory until you save it. A * in the top line means something is not saved yet. SAVE (SAMPLE · EDIT, <span class="k">F5</span>) writes it as a WAV file.</li>
+    <li><b>A project as a file:</b> PROJECT · <span class="k">F4</span> SAVE writes <code>Name.zvp</code>. New samples are saved as WAV first; the file remembers where its samples are.</li>
+    <li><b>All projects in one file:</b> PROJECT · <span class="k">F6</span> SAVE SET writes <code>SET.zvs</code>.</li>
+    <li><b>Loading:</b> PROJECT · <span class="k">F5</span> LOAD. A <code>.zvp</code> goes into the selected place. A <code>.zvs</code> replaces all projects, only while stopped. In the browser, F6 KIT ONLY loads just the pads of a <code>.zvp</code>.</li>
+  </ul>
+  <p>Everything is written to the folder <code>VIBE FM/sampler/</code> on the card or stick.</p>
+</section>
+
+<section id="midi">
+  <h2>MIDI and sync</h2>
+  <ul>
+    <li><b>Tempo from outside:</b> a DAW or a MIDI clock sets the tempo. The tempo is then shown in green, and the sequencer keeps to the master's position.</li>
+    <li><b>Drum notes in:</b> MIDI channel 10, notes 36 to 99, play the 64 pads.</li>
+    <li><b>Keys in:</b> on any other channel a keyboard plays the pads (KEYS PAD: C3 is pad 1) or the selected pad in tune (KEYS MEL: C4 is the sound as sampled). On a SYNTH, MIDI OUT or 16 LEVELS track the keys play that track.</li>
+    <li><b>Notes out:</b> a MIDI OUT track sends its notes on its channel.</li>
+  </ul>
+  <p>Which MIDI ports send and receive clock and notes is set in the VIBE's own settings, not in ZVAMPLER.</p>
+</section>
+
+<section id="limits">
+  <h2>What is missing</h2>
+  <p>ZVAMPLER is a hobby project. These are the gaps to know about:</p>
+  <ul>
+    <li>No time stretch or warp. A loop changes its tempo with its pitch.</li>
+    <li>On a 16 LEVELS track, the track page shows all notes in one row. You hear the pitch but do not see it.</li>
+    <li>Samples are held in memory: 256 MB for all projects together.</li>
+    <li>On the MPC Sample a few of Akai's SHIFT functions have no counterpart; the display says so when you press them.</li>
+  </ul>
+</section>
+
+<footer>
+  <p>ZVAMPLER is free software under the GNU General Public License 3.0 or later, by Sven Trogus (zvenson). The name ZVAMPLER is not part of the licence.</p>
+  <p>MPC and Akai are trademarks of inMusic. ZVAMPLER is not affiliated with them and contains none of their code.</p>
+</footer>
+
+</main>
+</div>
+</body>
+</html>

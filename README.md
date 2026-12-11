@@ -32,8 +32,9 @@ Things are missing and some are rough.
 
 **Sequencing**
 
-- 16 tracks, each one of four types: a pad sequence, a single sample, the built-in synth, or MIDI out to another
-  instrument
+- 16 tracks, each one of five types: a pad sequence, 16 LEVELS, a single sample, the built-in synth, or MIDI out to
+  another instrument
+- 16 LEVELS (2.7): a track of one sound – on its TRACK page the 16 pads play it in semitones, pad 1 as sampled
 - Note repeat, swing, count-in, knob automation
 - A track page: switch tracks on and off, solo, mute groups
 - SEQ · PADS (2.5): the bank's 16 pads with their sounds, to play while the tracks run
@@ -63,6 +64,12 @@ Things are missing and some are rough.
 - 2.4: a tap just beside a key still takes it, a finger that slips a little is still a tap, and what the tap took
   lights up for a moment
 
+**Two encoders (2.7)**
+
+- Encoder B turns the marked knob on TRACK, SYNTH, MIX and SENDS too; A takes what B did there (SYNTH and SENDS:
+  the track, MIX: the row VOL PAN FILTER)
+- Encoder A at the end of a bank: three clicks further go on into the next bank. SHIFT + A changes the bank at once
+
 **SEQ: what a track is doing (2.4)**
 
 - The whole tile flashes green: it starts on the next bar. It flashes red: it stops on the next bar
@@ -76,6 +83,8 @@ it is.
 
 ## Documentation
 
+- `manual.html`: the manual – every page and control, with pictures
+  ([online](https://thefirmwarehub.com/mpc-sample/zvampler/manual/))
 - `guide.html`: a short guide with learning paths
 - `cheatsheet.html`: every key (German: `cheatsheet-de.html`)
 - `KONZEPT.md`: the design notebook, in German

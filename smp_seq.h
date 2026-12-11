@@ -51,7 +51,7 @@ static uint16_t mute_m, mute_want;               /* the stopped tracks (their SE
 static long long seq_bar;                        /* the bar the playhead is in (a new one: what waits happens) */
 static const char *const LAUNCH_NAME[3] = {"NOW", "BAR", "START"};
 static const char *const LAUNCH_SAY[3] = {"NOW – CHANGES AT ONCE", "BAR – CHANGES ON THE NEXT BAR", "START – ON THE NEXT BAR, A TRACK FROM ITS FIRST BAR"};
-enum { TT_SEQ, TT_SAMPLE, TT_MIDI };             /* TT_MIDI: tslot = its channel 0..15 */
+enum { TT_SEQ, TT_SAMPLE, TT_MIDI, TT_LEVELS };  /* (2.7) TT_LEVELS: a sequence of one sound (tslot), its pads play it in 16 semitones – everywhere else a TT_SEQ · TT_MIDI: tslot = its channel 0..15 */
 static uint8_t TTYPE[NPRJ][NTRK], TSLOT[NPRJ][NTRK];   /* a track's type, and a SAMPLE track's pad (the tracks are the same in every SEQ) */
 #define ttype (TTYPE[prj])
 #define tslot (TSLOT[prj])
@@ -650,7 +650,7 @@ static int seq_read(void)
     if (magic != SEQ2_MAGIC) {                   /* SEQ3 / SEQ4: the channels and the types too */
         if (got < (int)sizeof(seq_head)) return 0;
         const seq_head *H3 = (const seq_head *)SQB;
-        for (int t = 0; t < NTRK; t++) { CH[t] = H3->ch[t]; ttype[t] = H3->type[t] <= TT_MIDI ? H3->type[t] : TT_SEQ; tslot[t] = H3->slot[t] < NSLOT ? H3->slot[t] : 0; }
+        for (int t = 0; t < NTRK; t++) { CH[t] = H3->ch[t]; ttype[t] = H3->type[t] <= TT_LEVELS ? H3->type[t] : TT_SEQ; tslot[t] = H3->slot[t] < NSLOT ? H3->slot[t] : 0; }
         at = sizeof(seq_head);
     } else seq_dirty = 1;
     for (int p = 0; p < NPAT; p++) {

@@ -281,17 +281,20 @@ static void step_hold(int st, int down)          /* STEP on the track page: a se
 }
 /* (2.6, Sven 11.12.2026: "die Art der Spur – sehr umständlich umzustellen ... bei Track anstatt Reverb würde ich Type
    machen") the type as a value: 0 SEQUENCE · 1 SAMPLE (the selected pad) · 2 MIDI OUT · 3 SYNTH – knob 4 of the track page */
-static const char *const TT_LABEL[4] = {"SEQUENCE", "SAMPLE", "MIDI OUT", "SYNTH"};
-static int trk_type_now(int t) { return ttype[t] == TT_SEQ ? 0 : ttype[t] == TT_SAMPLE ? 1 : TOB[t].dest ? 3 : 2; }
+static int auto_on;
+static const char *const TT_LABEL[5] = {"SEQUENCE", "16 LEVELS", "SAMPLE", "MIDI OUT", "SYNTH"};   /* (2.7, Sven: "a new type – 16 levels? Then it plays simply") */
+static int trk_type_now(int t) { return ttype[t] == TT_SEQ ? 0 : ttype[t] == TT_LEVELS ? 1 : ttype[t] == TT_SAMPLE ? 2 : TOB[t].dest ? 4 : 3; }
+static int trk_levels(void) { return ttype[trk_sel] == TT_LEVELS && page == PG_SEQ && !ov && trk_in && !auto_on && !step_mode && !seq_pads; }   /* the pads are 16 semitones of the track's sound: on its TRACK page */
 static void trk_type_set(int k)
 {
     int t = trk_sel, was = trk_type_now(t); char m[56] = "T", n[8]; scat(m, vg_itoa(t + 1, n), sizeof m);
     if (k == was) return;
-    if (k == 1 && PAD[sel].smp < 0) { say("SAMPLE TRACK: SELECT A PAD WITH A SOUND FIRST"); return; }
-    if (was >= 2) rel_midi_all();
-    if (k == 0) { ttype[t] = TT_SEQ; TOB[t].dest = 0; syn_on = 0; scat(m, " = SEQUENCE", sizeof m); }
-    else if (k == 1) { ttype[t] = TT_SAMPLE; tslot[t] = (uint8_t)sel; TOB[t].dest = 0; syn_on = 0; scat(m, " = SAMPLE ", sizeof m); pad_name(sel, n); scat(m, n, sizeof m); }
-    else if (k == 2) { if (ttype[t] != TT_MIDI) tslot[t] = 0; ttype[t] = TT_MIDI; TOB[t].dest = 0; syn_on = 0; scat(m, " = MIDI OUT (MIX: THE CHANNEL)", sizeof m); }
+    if ((k == 1 || k == 2) && PAD[sel].smp < 0) { say(k == 1 ? "16 LEVELS: SELECT A PAD WITH A SOUND FIRST" : "SAMPLE TRACK: SELECT A PAD WITH A SOUND FIRST"); return; }
+    if (was >= 3) rel_midi_all();
+    if (k == 1) { ttype[t] = TT_LEVELS; tslot[t] = (uint8_t)sel; TOB[t].dest = 0; syn_on = 0; scat(m, " = 16 LEVELS ", sizeof m); pad_name(sel, n); scat(m, n, sizeof m); scat(m, " – THE PADS PLAY IT IN TUNE", sizeof m); }
+    else if (k == 0) { ttype[t] = TT_SEQ; TOB[t].dest = 0; syn_on = 0; scat(m, " = SEQUENCE", sizeof m); }
+    else if (k == 2) { ttype[t] = TT_SAMPLE; tslot[t] = (uint8_t)sel; TOB[t].dest = 0; syn_on = 0; scat(m, " = SAMPLE ", sizeof m); pad_name(sel, n); scat(m, n, sizeof m); }
+    else if (k == 3) { if (ttype[t] != TT_MIDI) tslot[t] = 0; ttype[t] = TT_MIDI; TOB[t].dest = 0; syn_on = 0; scat(m, " = MIDI OUT (MIX: THE CHANNEL)", sizeof m); }
     else {
         if (ttype[t] != TT_MIDI) tslot[t] = 0;
         ttype[t] = TT_MIDI; TOB[t].dest = 1;
@@ -299,21 +302,10 @@ static void trk_type_set(int k)
     }
     voices_cut_trk((uint16_t)(1u << t)); seq_changed(); say(m);
 }
-static void trk_type_toggle(void)                /* the selected track SEQ -> SAMPLE (the selected pad's sound) -> MIDI (out on a channel) -> SYNTH (OberVave) -> SEQ */
+static void trk_type_toggle(void)                /* F5: the selected track's next type (those that need a sound are skipped without one) */
 {
-    char m[56] = "T", t[8]; scat(m, vg_itoa(trk_sel + 1, t), sizeof m);
-    if (ttype[trk_sel] == TT_SEQ && PAD[sel].smp >= 0) {
-        ttype[trk_sel] = TT_SAMPLE; tslot[trk_sel] = (uint8_t)sel;
-        scat(m, " = SAMPLE ", sizeof m); pad_name(sel, t); scat(m, t, sizeof m);
-    } else if (ttype[trk_sel] != TT_MIDI) {
-        ttype[trk_sel] = TT_MIDI; tslot[trk_sel] = 0;
-        TOB[trk_sel].dest = 0; scat(m, " = MIDI OUT (MIX: THE CHANNEL)", sizeof m);
-    } else if (!TOB[trk_sel].dest) {
-        rel_midi_all(); TOB[trk_sel].dest = 1;
-        if (obv_part(trk_sel) < 0) scat(m, " = SYNTH – 4 AT MOST, THIS ONE STAYS SILENT", sizeof m);
-        else scat(m, " = SYNTH (K5: ITS SYNTH PAGE)", sizeof m);
-    } else { rel_midi_all(); ttype[trk_sel] = TT_SEQ; TOB[trk_sel].dest = 0; syn_on = 0; scat(m, " = SEQUENCE", sizeof m); }
-    voices_cut_trk((uint16_t)(1u << trk_sel)); seq_changed(); say(m);
+    int k = trk_type_now(trk_sel);
+    for (int i = 0; i < 5; i++) { k = (k + 1) % 5; if ((k == 1 || k == 2) && PAD[sel].smp < 0) continue; trk_type_set(k); return; }
 }
 /* ---- the track page's SYNTH view: a SYNTH track's OberVave sound, a page of four at a time (DATA: the page) ------ */
 static int syn_val(int t, int id)                /* the track's value: its own sound, or its program's */
@@ -359,6 +351,7 @@ static void ss_save(void)
     if (usnd_write()) { say("NOT SAVED – THE STORE IS FULL?"); return; }
     scopy(m, "SAVED AS ", sizeof m); scat(m, vg_itoa(prog + 1, t), sizeof m); scat(m, " ", sizeof m); scat(m, ss_name, sizeof m); say(m);
 }
+static int knob_sel;                             /* (declared here: the track and synth pages ask for it; defined below) */
 static void syn_encoder(int id, float d)
 {
     int dd = d > 0 ? 1 : -1, t = trk_sel; tob_t *O = &TOB[t];
@@ -368,7 +361,13 @@ static void syn_encoder(int id, float d)
         return;
     }
     if (id == VE_DATA) { syn_pg = (int)stepf((float)syn_pg, dd, 0, ob_npage() - 1); int ids[4]; say(ob_page(syn_pg, ids)); return; }
-    if (id == VE_B) { trk_sel = (int)stepf((float)trk_sel, dd, 0, NTRK - 1); if (!trk_synth(trk_sel)) say("NOT A SYNTH TRACK – TRACK PAGE: KNOB 4 TYPE"); return; }
+    if (!mpc && id == VE_B) id = VE_1 + knob_sel;   /* (2.6.1) B = the marked knob, A = the track (the MPC: B the track, as it was) */
+    else if (!mpc && id == VE_A) id = VE_B;
+    if (id == VE_B) {                            /* the track: the next SYNTH track that way (2.7 – before: any track, and the page was gone) */
+        int n = trk_sel; do n += dd; while (n >= 0 && n < NTRK && !trk_synth(n));
+        if (n < 0 || n >= NTRK) say("NO OTHER SYNTH TRACK THAT WAY"); else { trk_sel = n; char m[24] = "SYNTH TRACK T", q[4]; scat(m, vg_itoa(n + 1, q), sizeof m); say(m); }
+        return;
+    }
     if (id < VE_1 || id > VE_4) return;
     if (!trk_synth(t)) { say("NOT A SYNTH TRACK – TRACK PAGE: KNOB 4 TYPE"); return; }
     int ids[4]; ob_page(syn_pg, ids); int k = ids[id - VE_1]; if (k < 0) return;
@@ -429,7 +428,7 @@ static void auto_add(void)                       /* F1: a point – at the playh
     }
     float v; if (!ap_at(pat, t, auto_prm, tk, &v)) v = *ch_field(&CH[t], auto_prm);
     undo_keep(); int j = ap_add(pat, t, auto_prm, tk, v); if (j < 0) return;
-    auto_cur = j; seq_changed(); say("POINT ADDED – A = WHEN · B = HOW MUCH");
+    auto_cur = j; seq_changed(); say("POINT ADDED – A = WHEN · KNOB 2 = HOW MUCH");
 }
 static void auto_del(void)                       /* F2: the chosen point */
 {
@@ -463,6 +462,8 @@ static void auto_smooth(void)                    /* F6: the line rounded (each p
 static void auto_encoder(int id, float d)        /* AUTO: 1 which knob · 2 / B the value · 4 GRID · DATA a point · A its time */
 {
     static int idx[MAXAP]; int dd = d > 0 ? 1 : -1, t = trk_sel, Lt = trk_len(pat, t); float fine = shift ? 0.2f : 1.0f; pat_t *P = &PAT[pat];
+    if (!mpc && id == VE_B) id = VE_1 + knob_sel;   /* (2.7) B = the marked knob here too (VALUE is knob 2) */
+    if (id == VE_3) id = VE_A;                   /* (knob 3 shows WHEN: it turns it, as A) */
     if (id == VE_1) { auto_prm = (auto_prm + dd + AP_N) % AP_N; auto_first(); say(AP_NAME[auto_prm]); return; }
     if (id == VE_4) { quant = stepf(quant, dd, 0, 6); char m[24] = "GRID "; scat(m, Q_NAME[grid_i()], sizeof m); say(m); seq_changed(); return; }
     int n = auto_list(idx), cur = auto_ok(), k = 0; while (k < n && idx[k] != cur) k++;
@@ -476,7 +477,7 @@ static void auto_encoder(int id, float d)        /* AUTO: 1 which knob · 2 / B 
         if (nt < lo) nt = lo; if (nt > hi) nt = hi; A->tick = (uint16_t)nt;
     } else if (id == VE_B || id == VE_2) {
         float st = auto_prm == AP_VOL ? 0.5f : 0.02f; A->v = stepf(A->v, d * st * fine, AP_LO[auto_prm], AP_HI[auto_prm]);
-    } else { say("AUTO: 1 = KNOB · B = VALUE · A = TIME · 4 = GRID"); return; }
+    } else { say("AUTO: 1 = KNOB · 2 = VALUE · A = TIME · 4 = GRID"); return; }
     seq_changed();
 }
 
@@ -491,11 +492,12 @@ static void trk_encoder(int id, float d)         /* the track page – nothing s
     int dd = d > 0 ? 1 : -1, t = trk_sel; float fine = shift ? 0.2f : 1.0f; chan_t *C = &CH[t];
     if (auto_on) { auto_encoder(id, d); return; }
     if (id == VE_DATA) { if (step_mode) step_bar = (int)stepf((float)step_bar, dd, 0, PAT[pat].bars[t] - 1); else trk_note_step(dd); return; }
+    if (!mpc && id == VE_B) id = VE_1 + knob_sel;   /* (2.6.1, Sven on the Micro: "B should turn what is marked B") – before: velocity, and without a note only a message */
     if (trk_cur_ok() < 0) {
         if (id == VE_1) { uint8_t *B = &PAT[pat].bars[t]; *B = (uint8_t)stepf(*B, dd, 1, MAXBARS); if (step_bar >= *B) step_bar = *B - 1; seq_changed(); return; }
         if (id == VE_2) { C->vol = stepf(C->vol, d * 0.5f * fine, -40, 6); auto_touch(t, AP_VOL); seq_changed(); return; }
         if (id == VE_3) { C->cut = stepf(C->cut, d * 0.02f * fine, -1, 1); auto_touch(t, AP_CUT); seq_changed(); return; }
-        if (id == VE_4) { static float acc; acc += d; int k = (int)acc; if (!k) return; acc = 0; trk_type_set((int)stepf((float)trk_type_now(t), k > 0 ? 1 : -1, 0, 3)); return; }   /* (2.6: TYPE – the reverb send is on SENDS) */
+        if (id == VE_4) { static float acc; acc += d; int k = (int)acc; if (!k) return; acc = 0; trk_type_set((int)stepf((float)trk_type_now(t), k > 0 ? 1 : -1, 0, 4)); return; }   /* (2.6: TYPE – the reverb send is on SENDS) */
         need_note(); return;
     }
     if (id == VE_4) { quant = stepf(quant, dd, 0, 6); char m[24] = "GRID "; scat(m, Q_NAME[(int)quant], sizeof m); say(m); seq_changed(); return; }
@@ -514,10 +516,21 @@ static void trk_encoder(int id, float d)         /* the track page – nothing s
     trk_note_edit();
 }
 
+static void bank_say(void); static int shf(void);
 static void pad_step(float d)                    /* (2.3, Sven 10.12.2026) A pages through the pads – before: ATTACK, unseen (that is SOUND · ENV's knob 1) */
 {
     static float acc; acc += d; int k = (int)acc; if (!k) return; acc -= (float)k;
-    int p = sel % NPADS + k; if (p < 0) p = 0; if (p >= NPADS) p = NPADS - 1;   /* (2.5, Sven: "die Bank springt") A stays in the bank – the bank is MENU's, or a tap on its letter */
+    if (shf()) { bank = (bank + (k > 0 ? 1 : NBANK - 1)) % NBANK; sel = bank * NPADS + sel % NPADS; vw_fix = 0; bank_say(); return; }   /* (2.6.1, Sven: "and how do I change the bank?") SHIFT + A = the bank */
+    int p = sel % NPADS + k;
+    {   /* (2.6.1, Sven: "how do I change the bank?" – the big VIBE's A is SHIFT + knob 1 already, and it has no touch)
+           A stops at the bank's end; three clicks further against the end go on into the next bank, and say so */
+        static int over; int nb = -1;
+        if (p < 0) { over = over < 0 ? over - 1 : -1; if (over <= -3 && bank > 0) nb = bank - 1; }
+        else if (p >= NPADS) { over = over > 0 ? over + 1 : 1; if (over >= 3 && bank < NBANK - 1) nb = bank + 1; }
+        else over = 0;
+        if (nb >= 0) { over = 0; sel = nb * NPADS + (nb > bank ? 0 : NPADS - 1); bank = nb; vw_fix = 0; bank_say(); return; }
+    }
+    if (p < 0) p = 0; if (p >= NPADS) p = NPADS - 1;   /* (2.5, Sven: "die Bank springt") A stays in the bank – the bank is MENU's, or a tap on its letter */
     sel = bank * NPADS + p; vw_fix = 0;
     { char m[48], t[16]; pad_name(sel, m); scat(m, "  ", sizeof m); scat(m, PAD[sel].smp >= 0 ? PAD[sel].name : "empty", sizeof m); (void)t; say(m); }
 }
@@ -534,6 +547,16 @@ static void encoder(int id, float d)
     /* (2.3, Sven 10.12.2026: "A and B are without a function almost everywhere – a waste when two is all you have")
        B turns one of the four knobs of the page: the one tapped on the display (its column is marked). Where B has a
        job of its own it keeps it: SEQ, CHOP (the cut), FX · SENDS / MIX, a dialog. */
+    if (!mpc && !ov && id == VE_A && shf() && page != PG_CHOP && !(page == PG_SEQ && trk_in && !syn_on && !auto_on && trk_cur_ok() >= 0)) {   /* (CHOP: SHIFT + A is the cut's fine move) */   /* (2.7, Sven: "SHIFT + A should change the bank in the track pages too") everywhere – but a selected note's fine move */
+        static float acc; acc += d; int k = (int)acc; if (!k) return; acc = 0;
+        bank = (bank + (k > 0 ? 1 : NBANK - 1)) % NBANK; sel = bank * NPADS + sel % NPADS; vw_fix = 0; bank_say(); shift_used = 1; return;
+    }
+    if (!mpc && !ov && page == PG_CHOP) {         /* (2.7) CHOP: B = the marked knob as everywhere, A moves the chosen cut (before: B the cut, A the pads) */
+        if (id == VE_B) id = VE_1 + knob_sel; else if (id == VE_A) id = VE_B;
+    }
+    if (!mpc && !ov && page == PG_FX && (fx_sub == FS_SENDS || fx_sub == FS_MIX)) {   /* (2.6.1, Sven: "B does not work in MIX either") B = the marked knob here too; its old job (MIX: the row, SENDS: the track) is A's */
+        if (id == VE_B) id = VE_1 + knob_sel; else if (id == VE_A) id = VE_B;
+    }
     if (!mpc && id == VE_A && !ov && page != PG_SEQ && page != PG_ENV && page != PG_SONG && !(page == PG_FX && fx_sub == 4)) { pad_step(d); return; }   /* (… and A the pads, wherever it had nothing to do) */
     if (!mpc && id == VE_B && !ov && page != PG_SEQ && page != PG_CHOP && !(page == PG_FX && (fx_sub == FS_SENDS || fx_sub == FS_MIX))) id = VE_1 + knob_sel;
     else if (!mpc && id >= VE_1 && id <= VE_4) knob_sel = id - VE_1;   /* (11.12.2026: without a touch display – B takes the knob turned last) */
@@ -720,6 +743,7 @@ static int chop_hear(int i, float vel)           /* 1 = taken */
 static int k5_in, k5_used; static uint32_t k5_t;   /* K5: tapped = SEQ's next page, held with pads = note repeat */
 static int copy_from = -1; static uint32_t copy_t;   /* LOAD · COPY THIS PAD: the next pad hit gets it (20 s: time for a bank change) */
 static int copying(void) { return copy_from >= 0 && ms_now - copy_t < 20000u && PAD[copy_from].smp >= 0; }
+static uint8_t lev_key[128]; static uint8_t lev_note[NPADS];                  /* (2.7) 16 LEVELS: the note a held pad started (1 + it) */
 static void pad_down(int p, float vel)          /* p: the slot (bank * 16 + pad) */
 {
     if (copying()) {
@@ -765,6 +789,9 @@ static void pad_down(int p, float vel)          /* p: the slot (bank * 16 + pad)
         trk_sel = p % NPADS; seq_field = 0; if (step_bar >= PAT[pat].bars[trk_sel]) step_bar = 0;
         char m[8] = "T", t[4]; scat(m, vg_itoa(trk_sel + 1, t), sizeof m); say(m); return;
     }
+    if (trk_levels() && !shift) {                /* (2.7) a 16 LEVELS track, on its page: pad 1 = the sound as sampled, each pad a semitone up – recorded as notes */
+        int k = p % NPADS; sel = tslot[trk_sel]; lev_note[k] = (uint8_t)(60 + k + 1); key_hit(60 + k, vel); return;
+    }
     if (trk_pads()) {                             /* TRACKS (JJOS), or playing: pad n = track n – a SEQ track on / off (stopped: its SEQ is quiet, by hand it plays), a SAMPLE track plays */
         int t = p % NPADS; trk_sel = t;
         if (ttype[t] == TT_SAMPLE) { trk_trigger(t, vel); return; }
@@ -781,6 +808,7 @@ static void pad_down(int p, float vel)          /* p: the slot (bank * 16 + pad)
 }
 static void pad_up(int p)
 {
+    if (lev_note[p % NPADS]) { int n = lev_note[p % NPADS] - 1; lev_note[p % NPADS] = 0; sel = tslot[trk_sel]; key_unhit(n); return; }
     if (step_held >> (p % NPADS) & 1u) { step_hold(p % NPADS, 0); return; }
     if (chop_heard[p % NPADS]) { voice_release(chop_heard[p % NPADS] - 1, 0, 0); chop_heard[p % NPADS] = 0; return; }
     if (trk_pads()) { int t = p % NPADS; if (ttype[t] == TT_SAMPLE) voice_release(tslot[t], 0, 0); if (held[p]) unhit(p); return; }
@@ -1159,6 +1187,9 @@ static void ui_event(const vibe_event *e)
         else if (trk_midi(trk_sel) || (!e->down && key_sent[id & 127])) {   /* a MIDI / SYNTH track: a key is its note (never a pad), OCT -/+ moves it */
             if (e->down) { int n = id + 12 * key_oct; if (n < 0 || n > 127) break; if (key_sent[id & 127]) midi_note(key_sent_ch[id & 127], 0, key_sent[id & 127] - 1, 0); key_sent[id & 127] = (uint8_t)(n + 1); key_sent_ch[id & 127] = (int8_t)trk_ch(trk_sel); key_hit(n, e->value); }
             else if (key_sent[id & 127]) { midi_note(key_sent_ch[id & 127], 0, key_sent[id & 127] - 1, 0); rec_unhit(sel, key_sent[id & 127] - 1); key_sent[id & 127] = 0; }
+        }
+        else if (trk_levels() || (!e->down && lev_key[id & 127])) {   /* (2.7) a 16 LEVELS track, on its page: the keys play its sound in tune, all of them */
+            sel = tslot[trk_sel]; if (e->down) { lev_key[id & 127] = 1; key_hit(id, e->value); } else { lev_key[id & 127] = 0; key_unhit(id); }
         }
         else if (keys_pad(id, e->down, e->value)) break;
         else if (e->down) key_hit(id, e->value); else key_unhit(id);
@@ -1757,7 +1788,7 @@ static void draw_chop(void)
     if (s >= 0 && ncut && rs == RS_OFF && !ld_busy && !nlq && !SV.on) {   /* the chosen cut: where it is */
         char m[80], tm[16]; scopy(m, "CUT ", sizeof m); scat(m, vg_itoa(cc + 1, t), sizeof m); scat(m, " AT ", sizeof m);
         fmt_time((float)(cut[cc] - ra) / (float)SM[s].rate, tm); scat(m, tm, sizeof m);
-        scat(m, cc ? " · B = MOVE (SHIFT: FINE) · F1 ADD · F2 DEL · ENTER = TO THE PADS" : " · DATA = THE NEXT CUT · F1 ADDS ONE · ENTER = TO THE PADS", sizeof m);
+        scat(m, cc ? (mpc ? " · B = MOVE (SHIFT: FINE) · F1 ADD · F2 DEL · ENTER = TO THE PADS" : " · A = MOVE (SHIFT: FINE) · F1 ADD · F2 DEL") : " · DATA = THE NEXT CUT · F1 ADDS ONE · ENTER = TO THE PADS", sizeof m);
         status_line(m, chop_manual ? AMBER : c);
     }
 }
@@ -1841,7 +1872,7 @@ static void draw_auto(void)                      /* the track page's AUTO: the k
     scopy(v[3], Q_NAME[grid_i()], 20);
     columns(lab, v, cur >= 0 ? AMBER : FG);
     if (rs == RS_OFF && !ld_busy && !nlq && !SV.on)
-        status_line(recording ? "REC: TURN THE KNOB – IT IS RECORDED (FX TRACK: DELAY, PAN TOO)" : "DATA = A POINT · A = WHEN · B = HOW MUCH · 1 = KNOB · RETURN = THE NOTES", recording ? RED : c);
+        status_line(recording ? "REC: TURN THE KNOB – IT IS RECORDED (FX TRACK: DELAY, PAN TOO)" : "DATA = A POINT · A = WHEN · 2 = HOW MUCH · 1 = KNOB · RETURN = THE NOTES", recording ? RED : c);
 }
 static void draw_synth(void)                     /* the track page's SYNTH view: the program, a page of four of its sound, the notes over the loop */
 {
@@ -1915,7 +1946,7 @@ static void draw_synth(void)                     /* the track page's SYNTH view:
     }
     columns(lab, v, part < 0 ? MUTED : FG);
     if (rs == RS_OFF && !ld_busy && !nlq && !SV.on)
-        status_line(part < 0 ? "4 SYNTH TRACKS AT MOST – THIS ONE STAYS SILENT" : step_mode ? "STEP: TAP = ON / OFF · F1 = LIVE" : "DATA = THE PAGE · B = THE TRACK · KEYS AND PADS PLAY · REC = RECORD", part < 0 ? RED : recording ? RED : c);
+        status_line(part < 0 ? "4 SYNTH TRACKS AT MOST – THIS ONE STAYS SILENT" : step_mode ? "STEP: TAP = ON / OFF · F1 = LIVE" : mpc ? "DATA = THE PAGE · B = THE TRACK · KEYS AND PADS PLAY · REC = RECORD" : "DATA = THE PAGE · A = THE TRACK · B = THE MARKED KNOB · KEYS PLAY", part < 0 ? RED : recording ? RED : c);
 }
 static void draw_trk(void)
 {
@@ -1924,8 +1955,8 @@ static void draw_trk(void)
     const pat_t *Pt = &PAT[pat]; uint32_t c = PG_RGB[PG_SEQ]; int t = trk_sel, muted = (int)(mute_m >> t & 1u), smp = ttype[t] == TT_SAMPLE;
     int bars = PAT[pat].bars[t], Lt = trk_len(pat, t); char b[96], tt[16];
     const int X0 = 64, X1 = 470, Y0 = 66, Y1 = 180, W = X1 - X0, H = Y1 - Y0;
-    int kinds, m = smp ? tslot[t] : trk_main(t, &kinds); uint32_t tc = m >= 0 ? pad_rgb(m) : MUTED;
-    scopy(b, "TRACK T", sizeof b); scat(b, vg_itoa(t + 1, tt), sizeof b); scat(b, smp ? " · SAMPLE" : ttype[t] == TT_MIDI ? (TOB[t].dest ? " · SYNTH" : " · MIDI OUT") : " · SEQUENCE", sizeof b);
+    int kinds = 1, m = smp || ttype[t] == TT_LEVELS ? tslot[t] : trk_main(t, &kinds); uint32_t tc = m >= 0 ? pad_rgb(m) : MUTED;
+    scopy(b, "TRACK T", sizeof b); scat(b, vg_itoa(t + 1, tt), sizeof b); scat(b, smp ? " · SAMPLE" : ttype[t] == TT_LEVELS ? " · 16 LEVELS" : ttype[t] == TT_MIDI ? (TOB[t].dest ? " · SYNTH" : " · MIDI OUT") : " · SEQUENCE", sizeof b);
     if (trk_synth(t)) { scat(b, " · ", sizeof b); prog_name(TOB[t].prog, tt, sizeof tt); scat(b, tt, sizeof b); }
     else if (m >= 0 && PAD[m].smp >= 0) { scat(b, " · ", sizeof b); scat(b, PAD[m].name, sizeof b); if (!smp && kinds > 1) { scat(b, " +", sizeof b); scat(b, vg_itoa(kinds - 1, tt), sizeof b); } }
     vg_text(b, 12, 43, VG_MED, GREEN, VG_LEFT);
@@ -2006,7 +2037,7 @@ static void draw_trk(void)
             else scat(b, nsel > 1 ? " · A = MOVE ALL · F1 = WIDER · RETURN = DONE" : " · A = MOVE · F1 = WIDER · RETURN = DONE", sizeof b);
             status_line(b, AMBER);
         } else if (step_mode) { scopy(b, "STEP: TAP = ON/OFF · HOLD + KNOB = EDIT · BAR ", sizeof b); scat(b, vg_itoa(step_bar + 1, tt), sizeof b); scat(b, " (DATA) · ", sizeof b); pad_name(sel, tt); scat(b, tt, sizeof b); status_line(b, c); }
-        else status_line(smp ? "THE PADS PLAY · F5 TYPE = A SEQUENCE INSTEAD · K5 = AUTO · RETURN = THE 16 TRACKS" : trk_synth(t) ? "DATA = A NOTE · K5 = ITS SYNTH PAGE · REC = RECORD · RETURN = THE 16 TRACKS" : "DATA = A NOTE · PADS PLAY INTO IT · REC = RECORD · RETURN = THE 16 TRACKS", recording ? RED : c);
+        else status_line(smp ? "THE PADS PLAY · F5 TYPE = A SEQUENCE INSTEAD · K5 = AUTO · RETURN = THE 16 TRACKS" : trk_synth(t) ? "DATA = A NOTE · K5 = ITS SYNTH PAGE · REC = RECORD · RETURN = THE 16 TRACKS" : ttype[t] == TT_LEVELS ? "THE PADS = ITS SOUND IN 16 SEMITONES · REC = RECORD · DATA = A NOTE" : "DATA = A NOTE · PADS PLAY INTO IT · REC = RECORD · RETURN = THE 16 TRACKS", recording ? RED : c);
     }
 }
 static void draw_seq(void)
@@ -2113,7 +2144,7 @@ static void draw_seq_panel(void)
     }
     vg_rect(24, 182, 432, 1, SEP);
     vg_text(seq_setup ? "DATA: the row the knobs 1-4 turn · TRACK BARS: the selected track" : "DATA: choose a track · SHIFT + PLAY: record any pads into it", 240, 192, VG_SMALL, FG, VG_CENTER);
-    vg_text("F3 TYPE: SEQUENCE · SAMPLE · MIDI OUT · SYNTH · F4 clear the whole SEQ", 240, 212, VG_SMALL, FG, VG_CENTER);
+    vg_text("F3 TYPE: SEQUENCE · 16 LEVELS · SAMPLE · MIDI · SYNTH · F4 clear the whole SEQ", 240, 212, VG_SMALL, FG, VG_CENTER);
     vg_text("F5 copy the SEQ · F6 GROOVE: swing presets · ENTER / RETURN = the tracks", 240, 232, VG_SMALL, FG, VG_CENTER);
     vg_text(launch_bar == 2 ? "START: on the next bar, a track switched on plays from its first bar" : launch_bar ? "BAR: SEQ and tracks change on the next bar" : "NOW: SEQ and tracks change at once", 240, 254, VG_SMALL, c, VG_CENTER);
 }
@@ -2539,7 +2570,7 @@ static void ui_draw(void)
     }
     if (!tp_on && !browsing() && !panel) {
         busy_line();
-        const char *hint = page == PG_FX && perform ? "pads 9-16 held = FX · the knobs stay · RETURN = knobs off" : page == PG_FX && fx_sub == FS_SENDS ? "PAD / DATA / B = the track · knobs 1-4 = its sends · F1 STOP F2 SOLO" : page == PG_FX && fx_sub == FS_MIX ? "PAD / DATA = the frame · B = VOL PAN FILTER · F1 STOP F2 SOLO" : page == PG_FX && fx_sub <= 1 ? HINT[PG_ENV] : page == PG_FX && fx_sub == FS_CRUSH ? HINT[PG_ENV] : HINT[page];
+        const char *hint = page == PG_FX && perform ? "pads 9-16 held = FX · the knobs stay · RETURN = knobs off" : page == PG_FX && fx_sub == FS_SENDS ? (mpc ? "PAD / DATA / B = the track · knobs 1-4 = its sends · F1 STOP F2 SOLO" : "DATA / A = the track · B = the marked send · F1 STOP F2 SOLO") : page == PG_FX && fx_sub == FS_MIX ? (mpc ? "PAD / DATA = the frame · B = VOL PAN FILTER · F1 STOP F2 SOLO" : "DATA = the frame · A = VOL PAN FILTER · B = the marked knob") : page == PG_FX && fx_sub <= 1 ? HINT[PG_ENV] : page == PG_FX && fx_sub == FS_CRUSH ? HINT[PG_ENV] : HINT[page];
         if (!ov && hint && rs == RS_OFF && !ld_busy && !nlq && !SV.on) status_line(hint, DIM);
     }
     softkeys();
