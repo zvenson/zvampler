@@ -183,6 +183,16 @@ static float PR[2][PR_N]; static int pr_w;
 static struct { int on, kind; int start; float len, rd, speed, mix; } BF;   /* the buffer effect (stutter, tape stop, reverse) */
 static vd_svf pf_f[2]; static float pf_cut = 20000, pf_gate_ph, pf_gate_g = 1;
 static double pf_clk;                            /* the gate's clock in beats (the sequencer sets it when it plays) */
+/* (2.5, Sven 11.12.2026: "PERFORM an erster Stelle ... auch die 4 Drehknöppe") the four knobs of PERFORM, over everything
+   as the pads: FILTER (left of the middle a low-pass closes, right a high-pass), CRUSH, ECHO (a dotted eighth, more =
+   more of it and longer), GATE (how deep the sixteenths are cut). They stay where they are turned, also on other pages;
+   RETURN on PERFORM sets all four back (pk_reset). */
+static float pk_filt, pk_crush, pk_echo, pk_gate;
+static vd_svf pk_f[2]; static float pk_cut_lp = 20000, pk_cut_hp = 20, pk_hold[2], pk_cnt, pk_e_s;
+#define PE_N 96000
+static float PE[2][PE_N]; static int pe_w, pe_tail;
+static void pk_reset(void) { pk_filt = pk_crush = pk_echo = pk_gate = 0; }
+static int pk_any(void) { return pk_filt < -0.02f || pk_filt > 0.02f || pk_crush > 0.005f || pk_echo > 0.005f || pk_gate > 0.005f; }
 
 static void perf_press(int k, int down)
 {
@@ -226,10 +236,31 @@ static void perf_run(float *l, float *r, int n)
         if (pf_cut < 19000) {
             wl = vd_svf_run(&pf_f[0], wl, pf_cut, 1.4f, SR).lp; wr = vd_svf_run(&pf_f[1], wr, pf_cut, 1.4f, SR).lp;
         }
-        if (pf_held[PF_GATE] || pf_gate_g < 1) {
+        {                                        /* the four knobs */
+            float tl = pk_filt < -0.02f ? 20000.0f * vd_exp2(7.0f * pk_filt) : 20000.0f, th = pk_filt > 0.02f ? 20.0f * vd_exp2(8.5f * pk_filt) : 20.0f;
+            pk_cut_lp += (tl - pk_cut_lp) * 0.002f; pk_cut_hp += (th - pk_cut_hp) * 0.002f;
+            if (pk_cut_lp < 19000) { wl = vd_svf_run(&pk_f[0], wl, pk_cut_lp, 1.6f, SR).lp; wr = vd_svf_run(&pk_f[1], wr, pk_cut_lp, 1.6f, SR).lp; }
+            else if (pk_cut_hp > 24) { wl = vd_svf_run(&pk_f[0], wl, pk_cut_hp, 1.6f, SR).hp; wr = vd_svf_run(&pk_f[1], wr, pk_cut_hp, 1.6f, SR).hp; }
+            if (pk_crush > 0.005f) {             /* fewer samples a second and fewer bits */
+                float step = 1.0f + pk_crush * pk_crush * 40.0f * (SR / 48000.0f), q = vd_exp2(15.0f - 11.0f * pk_crush);
+                pk_cnt += 1.0f; if (pk_cnt >= step) { pk_cnt -= step; pk_hold[0] = (float)(int)(wl * q) / q; pk_hold[1] = (float)(int)(wr * q) / q; }
+                wl = pk_hold[0]; wr = pk_hold[1];
+            }
+            pk_e_s += (pk_echo - pk_e_s) * 0.001f;
+            if (pk_e_s > 0.003f || pe_tail > 0) {
+                int dl = (int)(60.0f / bpm * 0.75f * SR); if (dl >= PE_N) dl = PE_N - 1; if (dl < 64) dl = 64;
+                int rd = pe_w - dl; if (rd < 0) rd += PE_N;
+                float el = PE[0][rd], er = PE[1][rd], fb = 0.25f + 0.5f * pk_e_s, in = pk_e_s > 0.003f ? vd_minf(1, pk_e_s * 1.5f) : 0;
+                PE[0][pe_w] = wl * in + er * fb; PE[1][pe_w] = wr * in + el * fb;   /* (crossed: it wanders left and right) */
+                if (++pe_w >= PE_N) pe_w = 0;
+                wl += el * 0.45f; wr += er * 0.45f;
+                if (pk_e_s > 0.003f) pe_tail = (int)(8 * SR); else if (--pe_tail == 0) { __builtin_memset(PE, 0, sizeof PE); }
+            }
+        }
+        if (pf_held[PF_GATE] || pf_gate_g < 1 || pk_gate > 0.005f) {
             pf_clk += (double)(bpm / 60.0f / SR);
             double s16 = pf_clk * 4.0; float ph = (float)(s16 - (double)(long long)s16);
-            float want = pf_held[PF_GATE] ? (ph < 0.5f ? 1.0f : 0.0f) : 1.0f;
+            float want = pf_held[PF_GATE] ? (ph < 0.5f ? 1.0f : 0.0f) : ph < 0.5f ? 1.0f : 1.0f - pk_gate;
             pf_gate_g += (want - pf_gate_g) * 0.01f;
             wl *= pf_gate_g; wr *= pf_gate_g;
         }

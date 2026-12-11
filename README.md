@@ -15,9 +15,11 @@ Things are missing and some are rough.
 **Sampling**
 
 - Record from the input onto a pad, or load WAV and MP3 files
-- 4 banks of 16 pads
+- 4 banks of 16 pads: the header shows A B C D, the one that is on filled (2.5)
 - CHOP: cut a sample into slices by transients, in equal parts or by hand
 - Resample the running pattern onto a pad, export WAV
+- LOAD · FILL BANK (2.5): a folder is a kit – its first 16 sounds go onto the 16 pads of the bank, in the list's order
+  (a leading number as in `01 Kick.wav` only orders them)
 
 **A synth is built in**
 
@@ -32,12 +34,14 @@ Things are missing and some are rough.
   instrument
 - Note repeat, swing, count-in, knob automation
 - A track page: switch tracks on and off, solo, mute groups
+- SEQ · PADS (2.5): the bank's 16 pads with their sounds, to play while the tracks run
 - A song mode
 
 **Effects**
 
 - Per pad and per track, plus delay, reverb, glue and tape on the mix
-- Performance FX to play by hand
+- PERFORM, the first page of FX: effects on the pads to play by hand, and four knobs over the whole mix (2.5):
+  FILTER, CRUSH, ECHO, GATE
 
 ## Where it runs
 

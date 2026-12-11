@@ -8,7 +8,7 @@
  *   SHIFT + REC RESAMPLE: the beat (one pass) or the output onto the next empty pad
  *   PLAY        play / stop the beat · REC + PLAY or SHIFT + PLAY: record into the pattern · STOP: stop (twice: to the top)
  *   K1-K6       six areas with their pages (VIEWS, 1.18): SAMPLE (EDIT LOAD RECORD PAD) · SOUND (ENV FILTER SEND) ·
- *               FX (DELAY REVERB MOD PHASER MASTER PERFORM) · CHOP · SEQ (TRACKS TRACK AUTO MIX SETUP) · SONG – the same K again = the next
+ *               FX (PERFORM DELAY REVERB MOD PHASER MASTER) · CHOP · SEQ (TRACKS PADS TRACK MIX AUTO) · SONG (SONG PROJECT SETUP) – the same K again = the next
  *               page (K4 again = CHOP!) · K5 held + pads = NOTE REPEAT · SHIFT + K1-K6 = pads 1-6, tapped on SEQ = the next page
  *               (SDK 12 areas: a controller's BANK − / + steps through the six areas and never presses an F key)
  *               · its TAP (MPK: TAP TEMPO) = the same K once more: the area's next page · SHIFT + TAP = the next bank (as MENU)
@@ -70,9 +70,10 @@ static int syn_on, syn_pg;                      /* the track page's SYNTH view (
 static int ss_on, ss_slot, ss_at = -1; static char ss_name[12];   /* SAVE SOUND (F4 on SYNTH): on, the user's place (0 = 71), its name, the letter edited */
 static int trk_synth(int t) { return t >= 0 && t < NTRK && ttype[t] == TT_MIDI && TOB[t].dest; }
 static int trk_cur = -1, trk_kept;               /* the track page: the note DATA points at (an index into PAT[pat].ev) · its first edit kept for UNDO */
+static int seq_pads;                             /* (2.5) SEQ · PADS: the 16 pads with what is on them – they play, they switch no track */
 static int trk_pads(void)                        /* SEQ: the pads are the tracks – F2 TRACKS, or by itself while it plays (not recording, not in a track) */
 {
-    if (page != PG_SEQ || ov || step_mode || seqs_mode || erase_held) return 0;
+    if (page != PG_SEQ || ov || step_mode || seqs_mode || erase_held || seq_pads) return 0;
     return mute_mode || (playing && !recording && !trk_in);
 }
 static int shift, shift_used, shift_taken, stop_held, rec_btn, rec_btn_stopped; static uint32_t rec_btn_t, shift_t, shift_tap;   /* shift_tap: SHIFT tapped alone (as the DJ): the next pad or F key within 1.5 s has it */
@@ -84,7 +85,7 @@ enum { FS_FILTER, FS_SEND, FS_DELAY, FS_MASTER, FS_MIX, FS_CRUSH, FS_MOD, FS_PHA
 static int fx_sub, song_cur, stop_t; static uint32_t seq_peek_t;   /* seq_peek_t: a SEQ knob turned (its values shown a moment) */   /* fx_sub: FS_ above · SONG: the step chosen */
 
 /* ---------------------------------------------------------------- big steps ask first ---------------------------- */
-enum { SURE_EXPORT = 1, SURE_RESAMPLE, SURE_CLEAR, SURE_AUTO, SURE_PRJ, SURE_SYN, SURE_SND, SURE_PAD = 100 };
+enum { SURE_EXPORT = 1, SURE_RESAMPLE, SURE_CLEAR, SURE_AUTO, SURE_PRJ, SURE_SYN, SURE_SND, SURE_KIT, SURE_PAD = 100 };
 static int sure_what; static uint32_t sure_t;
 static int asking(int what) { return sure_what == what && ms_now - sure_t < 2500u; }
 static int sure(int what, const char *ask)       /* once: asks (the key says SURE?) · the same again within 2.5 s: does it */
@@ -461,7 +462,7 @@ static void auto_encoder(int id, float d)        /* AUTO: 1 which knob · 2 / B 
 
 static void trk_enter(int in)                    /* ENTER / DATA on a track: its page · again, or RETURN: back to the 16 */
 {
-    trk_in = in; sel_off(); step_held = 0; seq_edit = 0; auto_on = 0; syn_on = 0; ss_on = 0;
+    trk_in = in; sel_off(); step_held = 0; seq_edit = 0; auto_on = 0; syn_on = 0; ss_on = 0; seq_pads = 0;
     if (in) { mute_mode = 0; seqs_mode = 0; char m[48] = "T", t[4]; scat(m, vg_itoa(trk_sel + 1, t), sizeof m); scat(m, " – DATA = A NOTE · THE PADS PLAY INTO IT", sizeof m); say(m); }
     else say("THE 16 TRACKS");
 }
@@ -496,9 +497,16 @@ static void trk_encoder(int id, float d)         /* the track page – nothing s
 static void pad_step(float d)                    /* (2.3, Sven 10.12.2026) A pages through the pads – before: ATTACK, unseen (that is SOUND · ENV's knob 1) */
 {
     static float acc; acc += d; int k = (int)acc; if (!k) return; acc -= (float)k;
-    int p = sel + k; if (p < 0) p = 0; if (p >= NBANK * NPADS) p = NBANK * NPADS - 1;
-    sel = p; bank = p / NPADS; vw_fix = 0;
+    int p = sel % NPADS + k; if (p < 0) p = 0; if (p >= NPADS) p = NPADS - 1;   /* (2.5, Sven: "die Bank springt") A stays in the bank – the bank is MENU's, or a tap on its letter */
+    sel = bank * NPADS + p; vw_fix = 0;
     { char m[48], t[16]; pad_name(sel, m); scat(m, "  ", sizeof m); scat(m, PAD[sel].smp >= 0 ? PAD[sel].name : "empty", sizeof m); (void)t; say(m); }
+}
+static void bank_say(void)                       /* (2.5) the bank changed by hand: its letter and what is in it */
+{
+    char m[40] = "BANK ", t[4]; char k[2] = { BANK_NAME[bank], 0 }; int n = 0;
+    for (int i = 0; i < NPADS; i++) if (PAD[bank * NPADS + i].smp >= 0) n++;
+    scat(m, k, sizeof m); scat(m, n ? " · " : " · EMPTY", sizeof m); if (n) { scat(m, vg_itoa(n, t), sizeof m); scat(m, n == 1 ? " SOUND" : " SOUNDS", sizeof m); }
+    say(m);
 }
 static int knob_sel;                             /* the knob B turns (0-3) – chosen by a tap on its column */
 static void encoder(int id, float d)
@@ -558,6 +566,13 @@ static void encoder(int id, float d)
     }
     if (page == PG_FX && !ov && id >= VE_1 && id <= VE_4) {
         int k = id - VE_1, dd = d > 0 ? 1 : -1;
+        if (perform) {                           /* (2.5) PERFORM: FILTER · CRUSH · ECHO · GATE, over everything (smp_fx.h) */
+            if (k == 0) { pk_filt = stepf(pk_filt, d * 0.03f * fine, -1, 1); if (pk_filt > -0.015f && pk_filt < 0.015f) pk_filt = 0; }
+            if (k == 1) pk_crush = stepf(pk_crush, d * 0.03f * fine, 0, 1);
+            if (k == 2) pk_echo = stepf(pk_echo, d * 0.03f * fine, 0, 1);
+            if (k == 3) pk_gate = stepf(pk_gate, d * 0.04f * fine, 0, 1);
+            return;
+        }
         if (fx_sub == 0 && P->smp >= 0) {
             if (k == 0) P->cut = stepf(P->cut, d * 0.02f * fine, -1, 1);
             if (k == 1) P->res = stepf(P->res, d * 0.02f * fine, 0, 1);
@@ -726,7 +741,7 @@ static void pad_down(int p, float vel)          /* p: the slot (bank * 16 + pad)
         char m[32] = "STEP ", t[4]; scat(m, vg_itoa(song_cur + 1, t), sizeof m); scat(m, " = SEQ ", sizeof m); scat(m, vg_itoa(p % NPADS + 1, t), sizeof m); say(m);
         return;
     }
-    if (shift && (trk_pads() || (page == PG_SEQ && !ov && !trk_in && !step_mode && !seqs_mode && !erase_held))) {   /* TRACKS: SHIFT + pad n = track n selected, nothing switched (Sven; a SAMPLE track's STOP: MIX F1) */
+    if (shift && (trk_pads() || (page == PG_SEQ && !ov && !trk_in && !step_mode && !seqs_mode && !erase_held && !seq_pads))) {   /* TRACKS: SHIFT + pad n = track n selected, nothing switched (Sven; a SAMPLE track's STOP: MIX F1) */
         trk_sel = p % NPADS; seq_field = 0; if (step_bar >= PAT[pat].bars[trk_sel]) step_bar = 0;
         char m[8] = "T", t[4]; scat(m, vg_itoa(trk_sel + 1, t), sizeof m); say(m); return;
     }
@@ -852,17 +867,17 @@ static void load_enter(void)
 /* Sven, 30.10.2026: everything on the six K keys, each with its pages, as on OberVave – the same K key again (the
  * MPK: TAP TEMPO) = its next page, the pages as chips in the header. No overlays, no SHIFT layers to know.
  *   K1 SAMPLE  EDIT · LOAD · RECORD · PAD (mode, reverse, keys, level, save, copy, empty)
- *   K2 SOUND   ENV · FILTER · CRUSH · SEND (the pad's)        K3 FX  DELAY · REVERB · MOD · PHASER · MASTER · PERFORM        K4 CHOP (again: chop)
+ *   K2 SOUND   ENV · FILTER · CRUSH · SEND (the pad's)        K3 FX  PERFORM · DELAY · REVERB · MOD · PHASER · MASTER        K4 CHOP (again: chop)
  *   K5 SEQ     TRACKS · TRACK · MIX · SENDS (the boards) · SYNTH (a SYNTH track) · AUTO · SETUP        K6 SONG · PROJECT (2.0: the projects in memory)
  * The state stays where it was (page, ov, fx_sub, trk_in …): a view is read from it and set into it. */
-enum { V_EDIT, V_LOAD, V_REC, V_PAD, V_ENV, V_FILTER, V_CRUSH, V_SEND, V_DELAY, V_REVERB, V_MOD, V_PHASER, V_MASTER, V_PERFORM, V_CHOP,
-       V_TRACKS, V_TRACK, V_MIX, V_SENDS, V_SYNTH, V_AUTO, V_SETUP, V_SONG, V_PROJECT, V_N };
-static const char *const V_NAME[V_N] = {"EDIT", "LOAD", "RECORD", "PAD", "ENV", "FILTER", "CRUSH", "SEND", "DELAY", "REVERB", "MOD", "PHASER", "MASTER",
-       "PERFORM", "CHOP", "TRACKS", "TRACK", "MIX", "SENDS", "SYNTH", "AUTO", "SETUP", "SONG", "PROJECT"};
-static const uint8_t V_AREA[V_N] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5};
+enum { V_EDIT, V_LOAD, V_REC, V_PAD, V_ENV, V_FILTER, V_CRUSH, V_SEND, V_PERFORM, V_DELAY, V_REVERB, V_MOD, V_PHASER, V_MASTER, V_CHOP,   /* (2.5: PERFORM first in FX) */
+       V_TRACKS, V_PADS, V_TRACK, V_MIX, V_SENDS, V_SYNTH, V_AUTO, V_SONG, V_PROJECT, V_SETUP, V_N };   /* (2.5, Sven: SETUP – tempo, swing, metronome, launch – with SONG and PROJECT) */
+static const char *const V_NAME[V_N] = {"EDIT", "LOAD", "RECORD", "PAD", "ENV", "FILTER", "CRUSH", "SEND", "PERFORM", "DELAY", "REVERB", "MOD", "PHASER", "MASTER",
+       "CHOP", "TRACKS", "PADS", "TRACK", "MIX", "SENDS", "SYNTH", "AUTO", "SONG", "PROJECT", "SETUP"};
+static const uint8_t V_AREA[V_N] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5};
 static int view_shown(int v) { return v != V_SYNTH || trk_synth(trk_sel); }   /* (SYNTH: only for a SYNTH track) */
-static const uint8_t AREA_FIRST[PG_N + 1] = {V_EDIT, V_ENV, V_DELAY, V_CHOP, V_TRACKS, V_SONG, V_N};
-static int area_last[PG_N] = {V_EDIT, V_ENV, V_DELAY, V_CHOP, V_TRACKS, V_SONG};   /* each area comes back where it was left */
+static const uint8_t AREA_FIRST[PG_N + 1] = {V_EDIT, V_ENV, V_PERFORM, V_CHOP, V_TRACKS, V_SONG, V_N};
+static int area_last[PG_N] = {V_EDIT, V_ENV, V_PERFORM, V_CHOP, V_TRACKS, V_SONG};   /* each area comes back where it was left */
 static int view_now(void)
 {
     switch (page) {
@@ -872,7 +887,7 @@ static int view_now(void)
         static const uint8_t FV[] = {V_FILTER, V_SEND, V_DELAY, V_MASTER, V_MIX, V_CRUSH, V_MOD, V_PHASER, V_SENDS, V_REVERB};
         return perform ? V_PERFORM : FV[fx_sub >= 0 && fx_sub <= FS_REVERB ? fx_sub : FS_MIX]; }
     case PG_CHOP: return V_CHOP;
-    case PG_SEQ: return seq_setup ? V_SETUP : trk_in && auto_on ? V_AUTO : trk_in && syn_on ? V_SYNTH : trk_in ? V_TRACK : V_TRACKS;
+    case PG_SEQ: return seq_pads ? V_PADS : seq_setup ? V_SETUP : trk_in && auto_on ? V_AUTO : trk_in && syn_on ? V_SYNTH : trk_in ? V_TRACK : V_TRACKS;
     default: return prjpage ? V_PROJECT : V_SONG;
     }
 }
@@ -881,7 +896,7 @@ static void view_go(int v)
 {
     int was = view_now();
     if (was == V_PERFORM && v != V_PERFORM) { for (int i = 0; i < PF_N; i++) if (pf_held[i]) perf_press(i, 0); perform = 0; }
-    ov = OV_NONE; padmenu = 0; seq_setup = 0; seq_edit = 0; shift_tap = 0; prjpage = 0; prj_browse = 0; syn_on = 0; ss_on = 0;
+    ov = OV_NONE; padmenu = 0; seq_setup = 0; seq_pads = 0; seq_edit = 0; shift_tap = 0; prjpage = 0; prj_browse = 0; syn_on = 0; ss_on = 0;
     if (trk_in && v != V_TRACK && v != V_AUTO && v != V_SYNTH) { trk_enter(0); toast = 0; }   /* (its "THE 16 TRACKS" would name the wrong page) */
     switch (v) {
     case V_EDIT: page = PG_SAMPLE; break;
@@ -902,6 +917,7 @@ static void view_go(int v)
     case V_PERFORM: page = PG_FX; perform = 1; break;
     case V_CHOP: page = PG_CHOP; chop_calc(); break;
     case V_TRACKS: page = PG_SEQ; break;
+    case V_PADS: page = PG_SEQ; seq_pads = 1; break;
     case V_TRACK: page = PG_SEQ; if (!trk_in) trk_enter(1); else if (auto_on) auto_enter(0); break;
     case V_SYNTH: page = PG_SEQ; if (!trk_in) trk_enter(1); else if (auto_on) auto_enter(0); syn_on = 1; { int ids[4]; char m[48] = "SYNTH · "; scat(m, ob_page(syn_pg, ids), sizeof m); scat(m, " – DATA = THE PAGE", sizeof m); say(m); } break;
     case V_AUTO: page = PG_SEQ; if (!trk_in) trk_enter(1); auto_enter(1); break;
@@ -910,7 +926,7 @@ static void view_go(int v)
     default: page = PG_SONG; break;
     }
     area_last[V_AREA[v]] = v;
-    if (v == V_PERFORM) say("PERFORM – PADS 9-16 ARE FX, HELD = ON");
+    if (v == V_PERFORM) say("PERFORM – PADS 9-16 = FX · 4 KNOBS = FX");
 }
 static void view_next(void)                      /* the same K key again / TAP: the area's next page */
 {
@@ -952,8 +968,36 @@ static void pm_enter(void)
 }
 
 static int shf(void) { return shift || (shift_tap && ms_now - shift_tap < 1500u); }   /* the F keys' SHIFT layer: SHIFT held, or tapped just before (a controller reaches F1-F6 only through SHIFT + DATA, which lets SHIFT go) */
+/* (2.5, Sven 11.12.2026: "kannst du aus den Samples Programme bauen? auf die 16 Pads legen?") LOAD · F6 FILL BANK: the
+   folder's first 16 sounds, in the list's order, onto the 16 pads of the bank – a folder is a kit. A name's leading
+   number ("01 Kick") only orders the files, the pad is called without it. They come one after the other (lq). */
+static void kit_folder(void)
+{
+    if (b_proj || !b_cur[0] || b_want) { say(b_want ? "WAIT – READING THE FOLDER" : "FILL BANK: OPEN A FOLDER WITH SOUNDS FIRST"); return; }
+    if (busy() || nlq) { say("WAIT – BUSY"); return; }
+    int have = 0; for (int i = 0; i < nent; i++) if (!ENT[i].dir) have++;
+    if (!have) { say("NO SOUNDS IN THIS FOLDER"); return; }
+    { char m[56] = "F6 AGAIN = THIS FOLDER REPLACES BANK ", t[2] = { BANK_NAME[bank], 0 }; scat(m, t, sizeof m); if (!sure(SURE_KIT, m)) return; }
+    int n = 0, own = !__builtin_strcmp(b_cur, "@own");
+    for (int i = 0; i <= nent && n < NPADS; i++) {
+        int t = bank * NPADS + n; pad_t *P = &PAD[t];
+        if (i < nent && ENT[i].dir) continue;
+        if (P->smp >= 0) { voices_forget(P->smp); pad_set_sample(t, -1); }
+        pad_defaults(P);
+        if (i >= nent) { n++; i--; continue; }  /* (fewer than 16: the rest of the bank is empty) */
+        if (own) scopy(P->path, OWN, sizeof P->path); else { scopy(P->path, b_cur, sizeof P->path); scat(P->path, "/", sizeof P->path); }
+        scat(P->path, ENT[i].name, sizeof P->path);
+        const char *nm = ENT[i].name; int d = 0; while (nm[d] >= '0' && nm[d] <= '9') d++;
+        if (d && d <= 3 && (nm[d] == ' ' || nm[d] == '-' || nm[d] == '_') && nm[d + 1]) nm += d + 1;
+        name_from_path(nm, P->name, sizeof P->name);
+        lq[nlq++] = prj * NSLOT + t; n++;
+    }
+    kit_changed(); sel = bank * NPADS; ov = OV_NONE;
+    { char m[40] = "LOADING ", t[4]; scat(m, vg_itoa(have > NPADS ? NPADS : have, t), sizeof m); scat(m, " SOUNDS ONTO THE BANK", sizeof m); say(m); }
+}
 static void fkey(int k)                          /* F1-F6: what they are on this page */
 {
+    if (ov == OV_LOAD && k == 5 && !shf()) { shift_tap = 0; kit_folder(); return; }
     int sl = shf(); shift_tap = 0;               /* (a tapped SHIFT counts for one F key) */
     pad_t *P = &PAD[sel];
     if (!ov && (page == PG_FX || page == PG_ENV) && !(page == PG_FX && fx_sub == FS_MIX) && !(page == PG_FX && fx_sub == FS_SENDS)) return;   /* (SOUND, FX: their pages are K2 / K3 again, or TAP) */
@@ -1120,8 +1164,7 @@ static void ui_event(const vibe_event *e)
             area_go((area_now() + (e->value > 0 ? 1 : PG_N - 1)) % PG_N);
         } else if (shf()) {                      /* SHIFT + TAP: the next bank, as MENU (the MPK has no MENU) */
             shift_used = 1; shift_tap = 0;
-            bank = (bank + 1) % NBANK; sel = bank * NPADS + sel % NPADS;
-            char m[16] = "BANK "; char k[2] = { BANK_NAME[bank], 0 }; scat(m, k, sizeof m); say(m);
+            bank = (bank + 1) % NBANK; sel = bank * NPADS + sel % NPADS; bank_say();
         } else if (area_now() == PG_CHOP) { if (!busy()) chop_apply(); }   /* TAP = the same K key once more (the VIBE's standard): CHOP chops … */
         else view_next();                        /* … every other area: its next page */
         break;
@@ -1182,13 +1225,13 @@ static void ui_event(const vibe_event *e)
         case VB_OCT_DOWN: case VB_OCT_UP: {     /* the keys' octave (a MIDI / SYNTH track) */
             key_oct = (int)stepf((float)key_oct, id == VB_OCT_UP ? 1 : -1, -3, 3);
             char m[24] = "OCTAVE ", t[4]; scat(m, key_oct > 0 ? "+" : "", sizeof m); scat(m, vg_itoa(key_oct, t), sizeof m); say(m); } break;
-        case VB_MENU: bank = (bank + (shift ? NBANK - 1 : 1)) % NBANK; sel = bank * NPADS + sel % NPADS; break;
+        case VB_MENU: bank = (bank + (shift ? NBANK - 1 : 1)) % NBANK; sel = bank * NPADS + sel % NPADS; bank_say(); break;
         case VB_PLAY: play_button(); break;
         case VB_ENTER: case VB_DATA_PUSH:
             if (browsing()) load_enter();
             else if (padmenu && page == PG_SAMPLE) pm_enter();
             else if (page == PG_CHOP && !ov) chop_apply();
-            else if (page == PG_SEQ && seq_setup) view_go(V_TRACKS);
+            else if (page == PG_SEQ && seq_setup) view_go(V_SONG);
             else if (page == PG_SONG && prjpage && !ov) prj_go(prj_cur);
             else if (page == PG_SEQ && !ov && seq_field) {   /* 1st press: choose · 2nd: that SEQ comes (playing: on the next bar) */
                 if (!seq_edit) { seq_edit = 1; seq_pick = pat_next >= 0 ? pat_next : pat; say("TURN DATA, PRESS TO SWITCH"); }
@@ -1205,11 +1248,12 @@ static void ui_event(const vibe_event *e)
             else if (copying()) { copy_from = -1; say("COPY CANCELLED"); }
             else if (browsing() && b_cur[0]) b_up();
             else if (prj_browse) prj_browse = 0;
+            else if (page == PG_FX && !ov && perform && pk_any()) { pk_reset(); say("PERFORM KNOBS OFF"); }   /* (2.5) */
             else if (page == PG_SEQ && !ov && trk_in && auto_on) auto_enter(0);
             else if (page == PG_SEQ && !ov && trk_in && syn_on && ss_on) { ss_on = 0; say("NOT SAVED"); }
             else if (page == PG_SEQ && !ov && trk_in && syn_on) view_go(V_TRACK);
             else if (page == PG_SEQ && !ov && trk_in && trk_cur_ok() >= 0) { sel_off(); say("SELECTION OFF – RETURN AGAIN = THE 16 TRACKS"); }   /* (first the selection, then the page) */
-            else if (padmenu || seq_setup || ov) view_go(page == PG_SEQ ? V_TRACKS : V_EDIT);
+            else if (padmenu || seq_setup || seq_pads || ov) view_go(seq_setup ? V_SONG : page == PG_SEQ ? V_TRACKS : V_EDIT);
             else if (view_now() == V_MIX) view_go(V_TRACKS);
             else if (page == PG_SEQ && !ov && trk_in) view_go(V_TRACKS);
             break;
@@ -1418,7 +1462,7 @@ static void hit_do(int k, int a)                 /* (2.1) the audio flow: a clic
             if (a == trk_sel && !seq_field) { tap(VIBE_EV_PAD, a); break; }
             { char m[8] = "T", t[4]; seq_field = 0; seq_edit = 0; trk_sel = a; if (step_bar >= PAT[pat].bars[trk_sel]) step_bar = 0; scat(m, vg_itoa(a + 1, t), sizeof m); say(m); }
             break;
-        case HK_SEL: bank = a / NPADS; sel = a; break;                       /* (the map in the header: MENU + the pad, without hearing it) */
+        case HK_SEL: if (bank != a / NPADS) { bank = a / NPADS; sel = a; bank_say(); } else sel = a; break;                       /* (the map in the header: MENU + the pad, without hearing it) */
         case HK_SEQ: seq_edit = 0; seq_choose(a); break;                    /* (the SEQ field: DATA there, pressed) */
         case HK_ROW:
             if (a == row_now()) { tap(VIBE_EV_BUTTON, VB_ENTER); break; }   /* the chosen line again = ENTER */
@@ -1441,17 +1485,22 @@ static void header(void)                         /* two rows: the area, the bank
     vg_text(PG_NAME[a], 12, 2, VG_BOLD, tp_on ? 0x111214 : ac, VG_LEFT);
     hit_at(0, 0, 76, 18, HK_TP, 1);
     /* the 16 pads as a map: filled = a sample, the selected one underlined, red = recording */
-    char bk[2] = { BANK_NAME[bank], 0 };
-    vg_text(bk, 80, 2, VG_BOLD, FG, VG_CENTER);
     for (int i = 0; i < NPADS; i++) {
-        int p = bank * NPADS + i, x = 92 + (i % 4) * 12 + (i / 4) * 52, y = 4;
+        int p = bank * NPADS + i, x = 134 + (i % 4) * 10 + (i / 4) * 42, y = 4;
         uint32_t c = PAD[p].smp >= 0 ? pad_rgb(p) : CELL2;
         if (pad_hot[p]) c = FG;
         if (rs != RS_OFF && p == rec_pad) c = blink() ? RED : CELL2;
-        vg_rect(x, y, 10, 9, c);
-        if (p == sel) vg_rect(x, y + 11, 10, 2, FG);
+        vg_rect(x, y, 8, 9, c);
+        if (p == sel) vg_rect(x, y + 11, 8, 2, FG);
     }
     hit_at(76, 0, 220, 18, HK_TP, 1);            /* (2.3, Sven: "very very small up there") the map is a key too: the pads, big (the touch panel) */
+    for (int k = 0; k < NBANK; k++) {            /* (2.5, Sven: "man weiß nie genau, welche Bank aktiv ist") all the banks, the one that is on filled – a tap takes it */
+        char bk[2] = { BANK_NAME[k], 0 }; int x = 78 + k * 13, any = 0;
+        for (int i = 0; i < NPADS; i++) if (PAD[k * NPADS + i].smp >= 0) any = 1;
+        if (k == bank) vg_round(x, 1, 12, 17, 3, FG);
+        vg_text(bk, x + 6, 2, VG_BOLD, k == bank ? 0x111214 : any ? FG : MUTED, VG_CENTER);
+        hit_at(x, 0, 13, 18, HK_SEL, k * NPADS + sel % NPADS);
+    }
     char b[48];
     const pad_t *P = &PAD[sel];
     if (area_now() == PG_SEQ && !ov) {           /* SEQ (MIX and SENDS too): the pattern, where it is (bar.beat), the tempo */
@@ -1509,7 +1558,8 @@ static void softkeys(void)
     const pad_t *P = &PAD[sel];
     const char *f[6] = { "LOAD", "INPUT", MODE_NAME[P->mode], P->rev ? "REV" : "FWD", "SAVE", keys_mel ? "KEYS MEL" : "KEYS PAD" };
     uint32_t on = (ov == OV_LOAD) | (ov == OV_INPUT) << 1 | (uint32_t)(P->rev != 0) << 3 | (uint32_t)(saving() != 0) << 4 | (uint32_t)(keys_mel != 0) << 5;
-    if (shf() && !mpc) { f[4] = "SAVE ALL"; f[5] = "FULL"; on = (on & ~32u) | (uint32_t)(full_level != 0) << 5; }
+    if (ov == OV_LOAD) { f[5] = asking(SURE_KIT) ? "SURE?" : "FILL BANK"; on = (on & ~32u) | (uint32_t)(asking(SURE_KIT) != 0) << 5; }
+    else if (shf() && !mpc) { f[4] = "SAVE ALL"; f[5] = "FULL"; on = (on & ~32u) | (uint32_t)(full_level != 0) << 5; }
     if (!ov && page == PG_CHOP) { f[0] = "ADD CUT"; f[1] = "DEL CUT"; f[2] = "AUTO"; on = (uint32_t)(!chop_manual) << 2 | (on & ~7u); }
     if (!ov && (page == PG_FX || page == PG_ENV)) {
         for (int i = 0; i < 6; i++) f[i] = "";
@@ -2150,6 +2200,12 @@ static void draw_fx(void)
     static const char *const LAB[10][4] = {{"FILTER", "RESO", "DRIVE", 0}, {"DELAY", "REVERB", "MUTE GRP", 0}, {"TIME", "FEEDBACK", 0, 0}, {"GLUE", "TAPE", "VOLUME", 0}, {"VOLUME", "FILTER", "DELAY", "REVERB"},
         {"QUALITY", "CRUSH", 0, 0}, {"TYPE", "RATE", "DEPTH", "FEEDBACK"}, {"RATE", "DEPTH", "FEEDBACK", "STAGES"}, {"DELAY", "REVERB", "MOD", "PHASER"}, {"SIZE", "DAMP", 0, 0}};
     for (int i = 0; i < 4; i++) v[i][0] = 0;
+    if (perform) {                               /* (2.5) the four knobs of PERFORM */
+        static const char *const PL[4] = {"FILTER", "CRUSH", "ECHO", "GATE"};
+        if (pk_filt > -0.02f && pk_filt < 0.02f) scopy(v[0], "OFF", 20); else { scopy(v[0], pk_filt < 0 ? "LP " : "HP ", 20); scat(v[0], vg_itoa((int)((pk_filt < 0 ? -pk_filt : pk_filt) * 100 + 0.5f), t), 20); scat(v[0], " %", 20); }
+        for (int k = 1; k < 4; k++) { float x = k == 1 ? pk_crush : k == 2 ? pk_echo : pk_gate; if (x < 0.005f) scopy(v[k], "OFF", 20); else { scopy(v[k], vg_itoa((int)(x * 100 + 0.5f), t), 20); scat(v[k], " %", 20); } }
+        columns(PL, v, FG); return;
+    }
     if (fx_sub == 0) {
         if (P->cut > -0.01f && P->cut < 0.01f) scopy(v[0], "OFF", 20); else { scopy(v[0], P->cut < 0 ? "LP " : "HP ", 20); float hz = cut_hz(P->cut); if (hz >= 1000) { scat(v[0], vg_ftoa(hz / 1000, 1, t), 20); scat(v[0], "k", 20); } else scat(v[0], vg_itoa((int)hz, t), 20); }
         for (int k = 1; k < 3; k++) { float x = k == 1 ? P->res : P->drive; scopy(v[k], vg_itoa((int)(x * 100 + 0.5f), t), 20); scat(v[k], " %", 20); }
@@ -2417,6 +2473,23 @@ static const char *const HINT[PG_N] = {
     "PAD = play · REC + PAD = record · DATA = ZOOM", "the selected pad's sound · K2 again (TAP) = the next page",
     "the project's effects · K3 again (TAP) = the next page", 0, 0, 0 };
 
+/* (2.5, Sven 11.12.2026: "eine weitere Pille, wo man die 16 Pads sieht, was drauf ist ... dass man die Samples abfeuern
+   kann") SEQ · PADS: the bank's 16 pads with their sounds – a hit (or a tap) plays, and records while REC runs */
+static void draw_seq_pads(void)
+{
+    char b[24];
+    for (int i = 0; i < NPADS; i++) {
+        int p = bank * NPADS + i, x = 10 + (i % 4) * 115, y = 46 + (i / 4) * 51, w = 111, h = 47, has = PAD[p].smp >= 0;
+        uint32_t ink = has || pad_hot[p] ? 0x111214 : MUTED;
+        vg_round(x, y, w, h, 6, pad_hot[p] ? FG : has ? pad_rgb(p) : CELL);
+        if (p == sel) vg_frame(x, y, w, h, 2, FG);
+        pad_name(p, b); vg_text(b, x + 7, y + 4, VG_SMALL, ink, VG_LEFT);
+        if (has) { scopy(b, PAD[p].name, 14); vg_text(b, x + w / 2, y + 24, VG_SMALL, ink, VG_CENTER); }
+        if (PAD[p].choke) { char g[6] = "G", t[4]; scat(g, vg_itoa(PAD[p].choke, t), sizeof g); vg_text(g, x + w - 7, y + 4, VG_SMALL, ink, VG_RIGHT); }
+        hit_at(x - 2, y - 2, 115, 51, HK_PAD, i);
+    }
+    status_line("the pads play their sounds · REC + PLAY = record them", PG_RGB[PG_SEQ]);
+}
 static void ui_draw(void)
 {
     vg_clear(BG);
@@ -2427,6 +2500,7 @@ static void ui_draw(void)
     int panel = page == PG_SEQ && !ov && (seq_setup || (!trk_in && seq_peek_t && ms_now - seq_peek_t < 1500u));   /* (SETUP, or a knob turned on TRACKS) */
     if (tp_on) draw_touch();
     else if (panel) draw_seq_panel();
+    else if (page == PG_SEQ && !ov && seq_pads) draw_seq_pads();
     else if (padmenu && page == PG_SAMPLE) draw_padmenu();
     else if (browsing()) draw_load();
     else if (ov == OV_INPUT) draw_input();
@@ -2440,7 +2514,7 @@ static void ui_draw(void)
     }
     if (!tp_on && !browsing() && !panel) {
         busy_line();
-        const char *hint = page == PG_FX && fx_sub == FS_SENDS ? "PAD / DATA / B = the track · knobs 1-4 = its sends · F1 STOP F2 SOLO" : page == PG_FX && fx_sub == FS_MIX ? "PAD / DATA = the frame · B = VOL PAN FILTER · F1 STOP F2 SOLO" : page == PG_FX && fx_sub <= 1 ? HINT[PG_ENV] : page == PG_FX && fx_sub == FS_CRUSH ? HINT[PG_ENV] : HINT[page];
+        const char *hint = page == PG_FX && perform ? "pads 9-16 held = FX · the knobs stay · RETURN = knobs off" : page == PG_FX && fx_sub == FS_SENDS ? "PAD / DATA / B = the track · knobs 1-4 = its sends · F1 STOP F2 SOLO" : page == PG_FX && fx_sub == FS_MIX ? "PAD / DATA = the frame · B = VOL PAN FILTER · F1 STOP F2 SOLO" : page == PG_FX && fx_sub <= 1 ? HINT[PG_ENV] : page == PG_FX && fx_sub == FS_CRUSH ? HINT[PG_ENV] : HINT[page];
         if (!ov && hint && rs == RS_OFF && !ld_busy && !nlq && !SV.on) status_line(hint, DIM);
     }
     softkeys();
