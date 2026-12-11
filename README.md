@@ -27,6 +27,8 @@ Things are missing and some are rough.
   programs
 - Up to four synth tracks at once, eight voices each
 - A SYNTH page on the track to pick a program and shape the sound
+- The track's type is knob 4 of its TRACK page (2.6): SEQUENCE · SAMPLE · MIDI OUT · SYNTH; SYNTH is the next page
+- The SYNTH page names its 14 pages, the open one filled (DATA steps, a tap takes one), and shows four dials (2.6)
 
 **Sequencing**
 
